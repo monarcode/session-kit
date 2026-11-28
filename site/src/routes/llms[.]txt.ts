@@ -14,7 +14,7 @@ export const Route = createFileRoute("/llms.txt")({
 						"",
 						"> Schema-driven auth state and sessions for React. It stores the tokens your backend issues and manages the session around them: restoring, refreshing, expiring, locking and syncing tabs. It never signs users in.",
 						"",
-						`Each link is a page as Markdown, in the order the docs read. [llms-full.txt](${SITE_URL}/llms-full.txt) has every page in one file. They cover the newest release of \`@monarcode/session-kit\`.`,
+						`Each link is a page as Markdown, in the order the docs read. [llms-full.txt](${SITE_URL}/llms-full.txt) has every page in one file. They cover the release of \`@monarcode/session-kit\` these docs are for: on the live site, the one on npm's \`latest\` tag.`,
 						"",
 						...(folder.index ? [docsLlms.indexNode(folder.index)] : []),
 						...folder.children.map((node) => docsLlms.indexNode(node)),

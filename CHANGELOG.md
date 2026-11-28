@@ -17,6 +17,16 @@
 
 ### Docs
 
+- Session kit has a versioning policy, on the
+  [Compatibility](https://session-kit.monarcode.dev/docs/reference/compatibility#versioning)
+  page and in the README. An update within 0.1.x doesn't break code written
+  for 0.1.0: the API, the format of saved sessions, the session cookie and
+  the session route, and the supported peers, TypeScript versions and
+  runtimes stay as they are, and breaking changes wait for 0.2.0. An update
+  can add an `AuthErrorCode` for something new. The exception follows
+  Effect, which marks its HTTP modules unstable: when they change, a 0.1.x
+  update can change the types `/effetch` gets from them, or raise its oldest
+  `effect`. The release-candidate notes are gone.
 - A link to any page of the docs site shows its own preview image, with the
   page's title, description and place in the docs. Each page names its
   canonical URL on the new domain and links to its Markdown version.

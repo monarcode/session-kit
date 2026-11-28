@@ -13,11 +13,12 @@ To install Session kit, run the following command:
 npm install @monarcode/session-kit
 ```
 
-Release candidates are published to the `latest` distribution tag. The API
-is frozen for 0.1: later 0.1 releases only add to it. Pin an exact version,
-and read the
-[release notes](https://github.com/monarcode/session-kit/blob/main/CHANGELOG.md)
-before upgrading.
+An update within 0.1.x doesn't break code written for 0.1.0, and keeps
+restoring the sessions your users saved. Breaking changes wait for 0.2.0,
+with notes in the [changelog](https://github.com/monarcode/session-kit/blob/main/CHANGELOG.md).
+[Versioning](/docs/reference/compatibility#versioning) lists what an update
+can change. Prereleases of the next version are published to npm's `next`
+tag.
 
 Session kit checks each user against a schema from any
 [Standard Schema](https://standardschema.dev) library. The examples use Zod.

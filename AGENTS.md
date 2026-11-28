@@ -61,11 +61,14 @@ Consumers import from the root and from subpaths:
 8. **Ask before changing a settled decision** (`.stash/roadmap.md`,
    "Decisions made"). If the code shows a decision can't work, stop and
    explain why rather than working around it.
-9. **No compatibility shims during alpha.** Make clean breaking changes and
-   note each one in `CHANGELOG.md`. From `0.1.0-rc.0` the public API is
-   frozen: no renames, removals or changed signatures of anything a subpath
-   exports (functions, types, options, `AuthErrorCode`s). Additive changes
-   only, and only with the maintainer's agreement.
+9. **0.1.x keeps the versioning promise** (Compatibility, "Versioning"): no
+   renames, removals or changed signatures of anything a subpath exports
+   (functions, types, options, `AuthErrorCode`s); no change to the format of
+   the saved session, the session cookie or the session route; and no
+   dropped support for a peer version, a TypeScript version or a runtime.
+   Changes are additive only, and only with the maintainer's agreement. A
+   breaking change waits for 0.2.0: make it cleanly, without compatibility
+   shims, and note it in `CHANGELOG.md`.
 10. **CI never calls dummyjson.com.** Examples may use it; tests mock it.
 
 ## Code style
