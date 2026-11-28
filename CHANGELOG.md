@@ -8,7 +8,8 @@
   address, https://session-kit.pages.dev, still serves it.
 - Stable versions are published to npm's `latest` tag. Once 0.1.0 is out,
   prereleases are published to `next`, so `npm install @monarcode/session-kit`
-  keeps getting the stable version.
+  keeps getting the stable version, and the docs site keeps showing its
+  docs.
 - **Breaking for effetch users:** the `@monarcode/effetch` peer range is
   `^0.1.0`, up from `^0.1.0-rc.4`, now that effetch 0.1.0 is stable.
   `./effetch` works as before. If your app is on an effetch release

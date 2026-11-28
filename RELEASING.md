@@ -4,8 +4,8 @@ The `Release` workflow is manually triggered. It releases a version already
 committed to `main`, stable or a prerelease; it does not change versions or
 commit files.
 It checks and packs with pnpm, publishes the verified tarball to npm, then
-creates a Git tag and GitHub release at the workflow's commit, and moves the
-docs site to it.
+creates a Git tag and GitHub release at the workflow's commit. For a release
+to npm's `latest` tag, it also moves the docs site to that commit.
 
 ## One-time npm setup
 
@@ -61,6 +61,9 @@ The workflow takes stable versions (`0.1.0`) and `-alpha.N`, `-beta.N` and
 - a prerelease goes to `next` once a stable version exists, and to `latest`
   before that. Its GitHub release is marked as a prerelease.
 
+Only a release to `latest` moves the docs site, so the live docs match what
+`npm install` gets. A release to `next` is previewed on `main`'s deploy.
+
 The workflow refuses a version older than a released stable one, such as
 `0.1.5` after `0.2.0`, or `0.1.0-rc.4` after `0.1.0`: it would take
 `latest` and move the docs site back to that line. Releasing an older line
@@ -79,8 +82,9 @@ OIDC-authenticated upload; installation, tests, and packing use pnpm.
 ## The docs site
 
 Cloudflare Pages builds the site from this repository. Its production branch
-is `site`, so the live docs show the newest release, and `main` deploys as a
-preview: the docs for what's next. Every pull request gets a preview too.
+is `site`, so the live docs show the release on npm's `latest` tag, and
+`main` deploys as a preview: the docs for what's next, including a
+prerelease on `next`. Every pull request gets a preview too.
 
 One-time setup, in Cloudflare Pages: connect the repository, set the
 production branch to `site`, the build command to `pnpm run build:site`, the
@@ -91,13 +95,13 @@ output directory to `site/dist/client`, and the `NODE_VERSION` variable to
 git push origin main:refs/heads/site
 ```
 
-After publishing, the Release workflow's `docs-site` job moves `site` to the
-released commit. If that job fails, the package is published: move the
-branch yourself with the run's full commit SHA, which the job's error
+After publishing to `latest`, the Release workflow's `docs-site` job moves
+`site` to the released commit. If that job fails, the package is published:
+move the branch yourself with the run's full commit SHA, which the job's error
 prints. A release whose changes include `.github/workflows/` always needs
 this, since the workflow's token can't update a branch to a commit that
-changes workflow files. For any other failure, rerunning the job can work
-too, but never rerun it after a newer release: it would move the docs back.
+changes workflow files. For any other failure, rerunning the job can work too,
+but never rerun it after a newer release: it would move the docs back.
 
 ```sh
 git push --force origin FULL_COMMIT_SHA_FROM_THE_RUN:refs/heads/site

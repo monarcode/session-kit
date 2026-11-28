@@ -22,6 +22,8 @@ jobs:
    prepare:
       runs-on: ubuntu-latest
       timeout-minutes: 15
+      outputs:
+         dist_tag: ${{ steps.release.outputs.dist_tag }}
       steps:
          - name: Require main
            env:
@@ -41,6 +43,7 @@ jobs:
               node-version: 24
               package-manager-cache: false
          - name: Validate version and release notes
+           id: release
            env:
               RELEASE_VERSION: ${{ inputs.version }}
            run: |
@@ -49,6 +52,8 @@ jobs:
                 echo "The release tag already exists."
                 exit 1
               fi
+              DIST_TAG=$(jq -er .distTag "$RUNNER_TEMP/release/release.json")
+              echo "dist_tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
          - name: Install dependencies
            run: pnpm install --frozen-lockfile
          - name: Build and test
@@ -124,13 +129,15 @@ jobs:
                 "${KIND[@]}" \
                 --notes-file "$RUNNER_TEMP/release/release-notes.md"
 
-   # Cloudflare Pages deploys the `site` branch as the live docs, so the docs
-   # change with the release that publishes their API. Forced, because a docs
-   # fix cherry-picked onto `site` between releases has been merged to `main`
-   # first, so a release made after it includes it. That also means a rerun
-   # after a newer release would move the docs back to this one.
+   # Cloudflare Pages deploys the `site` branch as the live docs, so they
+   # change with the release `npm install` gets: one published to `latest`.
+   # A release to `next` is previewed on `main`'s deploy instead. Forced,
+   # because a docs fix cherry-picked onto `site` between releases has been
+   # merged to `main` first, so a release made after it includes it. That
+   # also means a rerun after a newer release would move the docs back.
    docs-site:
-      needs: publish
+      needs: [prepare, publish]
+      if: needs.prepare.outputs.dist_tag == 'latest'
       runs-on: ubuntu-latest
       timeout-minutes: 5
       permissions:

@@ -59,9 +59,9 @@ pnpm --dir site run dev
 also catches MDX syntax errors and type errors in Twoslash blocks, which
 `check` doesn't build.
 
-The live site shows the newest release. Older release lines are kept as
-snapshots in `site/content/docs/<line>/`, made by `scripts/snapshot-docs.mjs`.
-[RELEASING.md](./RELEASING.md) covers both.
+The live site shows the release on npm's `latest` tag. Older release lines
+are kept as snapshots in `site/content/docs/<line>/`, made by
+`scripts/snapshot-docs.mjs`. [RELEASING.md](./RELEASING.md) covers both.
 
 ## Try a local build
 
