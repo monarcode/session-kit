@@ -17,7 +17,7 @@ Consumers import from the root and from subpaths:
   decisions ("Decisions made", "Open decisions"). Read it before any work,
   and add each new decision there.
 - `.stash/` also holds API drafts for work in progress (for example
-  `alpha6-lock-api.md`).
+  `alpha6-lock-api.md`), and `releasing.md`, how a release is published.
 - `.stash/` is gitignored and lives on the maintainer's machine. Never commit
   it, and never link to it from the README, the docs or the code. If it's
   missing, ask for it.
@@ -61,11 +61,14 @@ Consumers import from the root and from subpaths:
 8. **Ask before changing a settled decision** (`.stash/roadmap.md`,
    "Decisions made"). If the code shows a decision can't work, stop and
    explain why rather than working around it.
-9. **No compatibility shims during alpha.** Make clean breaking changes and
-   note each one in `CHANGELOG.md`. From `0.1.0-rc.0` the public API is
-   frozen: no renames, removals or changed signatures of anything a subpath
-   exports (functions, types, options, `AuthErrorCode`s). Additive changes
-   only, and only with the maintainer's agreement.
+9. **0.1.x keeps the versioning promise** (Compatibility, "Versioning"): no
+   renames, removals or changed signatures of anything a subpath exports
+   (functions, types, options, `AuthErrorCode`s); no change to the format of
+   the saved session, the session cookie or the session route; and no
+   dropped support for a peer version, a TypeScript version or a runtime.
+   Changes are additive only, and only with the maintainer's agreement. A
+   breaking change waits for 0.2.0: make it cleanly, without compatibility
+   shims, and note it in `CHANGELOG.md`.
 10. **CI never calls dummyjson.com.** Examples may use it; tests mock it.
 
 ## Code style
@@ -163,6 +166,15 @@ developers, not for us. Every comment ships: keep it short, plain and true.
   NodeNext and Bundler resolution. Use `// @ts-expect-error` with a reason.
 - Type tests also run with `exactOptionalPropertyTypes` off, as most apps
   have it.
+- `tests/api.test.ts` compares the published declarations, without
+  comments, with `tests/public-api.snapshot`: the subpaths, what they
+  export, and every declaration and import their types reach. A JSDoc edit
+  leaves it alone, and so does a change to internal declarations. When the
+  API changes on purpose, run `pnpm run api:update` and check its diff: in
+  0.1.x it may only add (rule 9). A public declaration that moves to another
+  file shows as removed and added. CI skips it on the oldest peers
+  (`SESSION_KIT_API_SNAPSHOT=off`), since some declarations are inferred
+  from a peer's types.
 - The site's pages live in `site/content/docs/(latest)/`. A `ts` or `tsx`
   block with `title="path"` is an example, and each page's examples are
   type-checked as one small app by `scripts/check-docs.mjs`, together with

@@ -1,14 +1,54 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
+
+The first stable release. From here, an update within 0.1.x doesn't break
+code written for 0.1.0, apart from the one exception that
+[Versioning](https://session-kit.monarcode.dev/docs/reference/compatibility#versioning)
+lists, which follows Effect's unstable HTTP modules. The changes since
+0.1.0-rc.3:
 
 ### Changed
 
 - The documentation site moved to https://session-kit.monarcode.dev. The old
   address, https://session-kit.pages.dev, still serves it.
+- Stable versions are published to npm's `latest` tag. Once 0.1.0 is out,
+  prereleases are published to `next`, so `npm install @monarcode/session-kit`
+  keeps getting the stable version, and the docs site keeps showing its
+  docs.
+- **Breaking for effetch users:** the `@monarcode/effetch` peer range is
+  `^0.1.0`, up from `^0.1.0-rc.4`, now that effetch 0.1.0 is stable.
+  `./effetch` works as before. If your app is on an effetch release
+  candidate, upgrade it to 0.1.0, which effetch-query 0.1.0 needs too.
+- CI now installs the packed package in an app of its own and runs it on
+  Node.js 20 and 22, and compiles its types with TypeScript 5.4 (the oldest
+  supported) and 7. It also compares the published API with a snapshot, so
+  a 0.1.x update can't change it by accident.
+  [Compatibility](https://session-kit.monarcode.dev/docs/reference/compatibility#what-ci-tests)
+  lists what CI covers.
+
+### Fixed
+
+- **`yield* Auth` and `Auth.use` give your registered client.** In an app
+  that registers its client, the `Auth` service from `./effect` was typed as
+  a client with an `unknown` user, so a session read through it had to be
+  cast. The static Effects, such as `Auth.session`, were already typed
+  correctly. Apps that don't register a client are unaffected. On the
+  server, the service is still the request's session, not your browser
+  client, so use only `Auth`'s Effects there.
 
 ### Docs
 
+- Session kit has a versioning policy, on the
+  [Compatibility](https://session-kit.monarcode.dev/docs/reference/compatibility#versioning)
+  page and in the README. An update within 0.1.x doesn't break code written
+  for 0.1.0: the API, the format of saved sessions, the session cookie and
+  the session route, and the supported peers, TypeScript versions and
+  runtimes stay as they are, and breaking changes wait for 0.2.0. An update
+  can add an `AuthErrorCode` for something new. The exception follows
+  Effect, which marks its HTTP modules unstable: when they change, a 0.1.x
+  update can change the types `/effetch` gets from them, or raise its oldest
+  `effect`. The release-candidate notes are gone.
 - A link to any page of the docs site shows its own preview image, with the
   page's title, description and place in the docs. Each page names its
   canonical URL on the new domain and links to its Markdown version.
@@ -18,6 +58,14 @@
 - Docs pages are served at the URLs the site links to, without a trailing
   slash, so following a link no longer redirects. A URL with a trailing
   slash still works: it redirects to the one without.
+- A page's Markdown copy, and `llms-full.txt`, no longer repeat a type's
+  heading and description above its table of members.
+- Session kit has a security policy, in
+  [`SECURITY.md`](https://github.com/monarcode/session-kit/blob/main/SECURITY.md):
+  report a vulnerability privately, from the repository's Security tab. The
+  Security page links to it.
+- The `docs/` folder is gone. Its files only pointed to the docs site's
+  pages, which have everything they had.
 
 ## 0.1.0-rc.3
 
@@ -655,7 +703,7 @@ later `0.1` releases only add to it.
   `Auth.updateUser` (which also takes an Effect that fetches the user) and
   `Auth.changes`, a `Stream` of the state. They fail with `AuthFailure`, a
   tagged error carrying the `AuthErrorCode` as `code`; `INVALID_OPTIONS` is
-  a defect. The [Effect guide](./docs/effect.md) walks through it.
+  a defect. The [Effect guide](https://session-kit.monarcode.dev/docs/effect) walks through it.
 - `@monarcode/session-kit/effetch` adds `sessionBearer({ baseUrl })`, a
   plugin for `@monarcode/effetch` (an optional peer dependency) with
   `createAuthFetch`'s behaviour: it sends the access token only to
@@ -762,7 +810,7 @@ later `0.1` releases only add to it.
   `unavailable` render prop, is exported from `/react-router` and `/expo`.
 - Optional peer dependencies for Expo SDK 53 and later: `expo-router`,
   `expo-secure-store`, `expo-file-system`, and `react-native`.
-- An [Expo Router guide](./docs/expo.md) and an
+- An [Expo Router guide](https://session-kit.monarcode.dev/docs/setups/expo) and an
   [`expo-router` example app](./examples/expo-router) for iOS and Android.
 
 ### Fixed

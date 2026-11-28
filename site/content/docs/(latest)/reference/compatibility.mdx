@@ -1,11 +1,52 @@
 ---
 title: Compatibility
-description: The peer dependency versions, runtimes and TypeScript versions Session kit supports, and which of them CI tests.
+description: What a 0.1.x update can change, and the peer dependencies, runtimes and TypeScript versions Session kit supports and CI tests.
 ---
 
-Before you upgrade React, a router or a framework, check here that Session kit
-supports the new version. This page also lists the runtimes Session kit is
-built for, and which of them CI tests.
+This page says what a Session kit update can change, and what Session kit
+supports. Before you upgrade React, a router or a framework, check here that
+Session kit supports the new version. The page also lists the runtimes
+Session kit is built for, and which of them CI tests.
+
+## Versioning
+
+Session kit uses semantic versioning, with the rule most 0.x packages follow:
+while it's at 0.x, the second number marks a breaking change. So an update
+within 0.1.x doesn't break code written for 0.1.0, apart from the exception
+below. A breaking change waits for 0.2.0, and the
+[changelog](https://github.com/monarcode/session-kit/blob/main/CHANGELOG.md) says
+what to change in your code.
+
+Through 0.1.x, these stay as they are:
+
+- **The API.** What each entry point exports, its types and options, the
+  `AuthErrorCode`s, and the behaviour these docs describe.
+- **Saved sessions.** The format of the session a client saves, and of the
+  server's session cookie. An update restores the sessions your users saved
+  with an earlier 0.1.x, so it doesn't sign anyone out.
+- **The session route.** What a `createMirrorAuth` client and your server's
+  session route send each other. A tab still running your previous deploy
+  keeps working with the new one.
+- **What Session kit supports.** The oldest version in each peer range,
+  TypeScript 5.4 and later, and the runtimes on this page. Dropping one is a
+  breaking change. A new major version of a peer, such as Expo SDK 59, can be
+  added in a 0.1.x update.
+
+An update can add exports, options and methods, and an `AuthErrorCode` for
+something new, so give a `switch` over `error.code` a `default` branch. It
+can also fix a bug, even when your code relied on the old behaviour, if that
+behaviour contradicted the docs. The changelog lists each fix under
+**Fixed**.
+
+Some things aren't part of the API, so any update can change them: the
+wording of error messages, the `message` and `data` of `debug` events, and
+how a type displays in your editor.
+
+One exception comes from Effect, which marks its HTTP modules unstable.
+`sessionBearer`, from `/effetch`, is an effetch plugin built on them. When an
+Effect 4.x release changes them, effetch follows in a 0.1.x update, and so
+does Session kit. That can change the types that come from those modules, or
+raise the oldest `effect` that `/effetch` supports. The changelog says when.
 
 ## Peer dependencies
 
@@ -20,7 +61,7 @@ points you import:
 | `react-router`           | `^7.0.0 \|\| ^8.0.0`    | `/react-router`, `/react-router/server`                                   |
 | `next`                   | `^16.0.0`               | `/next`                                                                   |
 | `effect`                 | `^4.1.0`                | `/effect`, `/effetch`                                                     |
-| `@monarcode/effetch`     | `^0.1.0-rc.4`           | `/effetch`                                                                |
+| `@monarcode/effetch`     | `^0.1.0`                | `/effetch`                                                                |
 | `expo-router`            | `^5.0.2` through `^58`  | `/expo`                                                                   |
 | `expo-secure-store`      | `^14.2.0` through `^58` | `/expo`                                                                   |
 | `expo-file-system`       | `^18.1.0` through `^58` | `/expo`                                                                   |
@@ -82,8 +123,10 @@ CI runs every test on Node.js 24, twice:
   lockfile's version, because 18.1 publishes no `exports` map, so its types
   don't resolve under NodeNext.
 
-CI also builds each example app, and bundles the Expo app for iOS and
-Android. It doesn't run Node.js 20 or 22, browsers or a device. Those are
+CI also installs the packed package in an app of its own, with no peers,
+and on Node.js 20 and 22 signs in and out, sends a token with `authFetch`
+and seals a server session. It builds each example app, and bundles the Expo
+app for iOS and Android. It doesn't run browsers or a device: those are
 built for, but not tested in CI.
 
 ## TypeScript
@@ -93,4 +136,5 @@ also load Effect's types, and Effect asks for TypeScript 5.9 or newer.
 
 The package is ESM-only. CI checks its types with TypeScript 6.0.3 under
 NodeNext and Bundler resolution, with `exactOptionalPropertyTypes` both on
-and off.
+and off. It also checks the packed package's main entry point, `/http` and
+`/server` with TypeScript 5.4, the oldest supported, and with TypeScript 7.

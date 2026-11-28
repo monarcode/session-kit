@@ -1,0 +1,887 @@
+// ".": dist/index.d.ts
+// "./react": dist/react/index.d.ts
+// "./tanstack-router": dist/tanstack-router/index.d.ts
+// "./react-router": dist/react-router/index.d.ts
+// "./react-router/server": dist/react-router/server.d.ts
+// "./http": dist/http/index.d.ts
+// "./server": dist/server/index.d.ts
+// "./tanstack-start": dist/tanstack-start/index.d.ts
+// "./tanstack-start/server": dist/tanstack-start/server.d.ts
+// "./next": dist/next/index.d.ts
+// "./expo": dist/expo/index.d.ts
+// "./effect": dist/effect/index.d.ts
+// "./effetch": dist/effetch/index.d.ts
+
+// dist/core/client.d.ts
+import { type UserSource } from "./sources.js";
+import type { AuthClient, AuthOptions, User, UserInput } from "./types.js";
+export declare function createAuth<Src extends UserSource>(options: AuthOptions<Src>): AuthClient<User<Src>, UserInput<Src>>;
+
+// dist/core/debug.d.ts
+import { AuthError } from "./errors.js";
+export type AuthDebugType = "state" | "restore" | "storage" | "refresh" | "timer" | "sync" | "sign-in" | "sign-out" | "mount" | "gate" | "deep-link" | "foreground" | "lock";
+export type AuthDebugEvent = Readonly<{
+    name: string;
+    type: AuthDebugType;
+    message: string;
+    data?: Readonly<Record<string, unknown>> | undefined;
+    error?: AuthError | undefined;
+}>;
+export type AuthDebugOptions = {
+    log?: ((event: AuthDebugEvent) => void) | undefined;
+    sensitive?: boolean | undefined;
+};
+export type AuthDebug = boolean | ((event: AuthDebugEvent) => void) | AuthDebugOptions;
+
+// dist/core/errors.d.ts
+import type { StandardSchemaV1 } from "@standard-schema/spec";
+export type AuthErrorCode = "USER_VALIDATION_FAILED" | "INVALID_SESSION" | "PERSISTENCE_FAILED" | "REFRESH_FAILED" | "REVOKE_FAILED" | "SESSION_CHANGED" | "UNAUTHENTICATED" | "LOCKED" | "UNLOCK_FAILED" | "INVALID_OPTIONS";
+export type AuthErrorOptions = ErrorOptions & {
+    issues?: readonly StandardSchemaV1.Issue[] | undefined;
+};
+export declare class AuthError extends Error {
+    readonly code: AuthErrorCode;
+    readonly issues?: readonly StandardSchemaV1.Issue[] | undefined;
+    constructor(code: AuthErrorCode, message: string, options?: AuthErrorOptions);
+}
+
+// dist/core/guard.d.ts
+import type { AuthClient } from "./types.js";
+export type GuardClient<U> = Pick<AuthClient<U, unknown>, "getSession" | "isCurrent">;
+
+// dist/core/infer.d.ts
+export type SessionOf<Client extends {
+    getSession: (...args: never[]) => Promise<unknown>;
+}> = NonNullable<Awaited<ReturnType<Client["getSession"]>>>;
+export type UserOf<Client extends {
+    getSession: (...args: never[]) => Promise<unknown>;
+}> = SessionOf<Client> extends {
+    readonly user: infer U;
+} ? U : never;
+
+// dist/core/mirror.d.ts
+import { type AuthDebug } from "./debug.js";
+import type { AuthState, Credentials, Session } from "./types.js";
+export type ClientCredentials = Readonly<{
+    sessionId: string;
+    accessToken: string;
+    expiresIn?: number | undefined;
+}>;
+export type MirrorCredentials = {
+    get: () => Promise<ClientCredentials | null>;
+    renew: (rejected: {
+        sessionId: string;
+        accessToken: string;
+    }) => Promise<ClientCredentials | null>;
+};
+export type MirrorAuthOptions<U, In = never> = MirrorAuthBaseOptions<U, In> & (EndpointOption | ServerFunctions<U>);
+type EndpointOption = {
+    endpoint: string;
+};
+type ServerFunctions<U> = {
+    revalidate: () => Promise<Session<U> | null>;
+    signOut: () => Promise<unknown>;
+};
+type MirrorAuthBaseOptions<U, In> = {
+    name: string;
+    session: Session<U> | null;
+    endpoint?: string | undefined;
+    revalidate?: (() => Promise<Session<U> | null>) | undefined;
+    signOut?: (() => Promise<unknown>) | undefined;
+    signIn?: ((input: In) => Promise<Session<U>>) | undefined;
+    credentials?: MirrorCredentials | undefined;
+    debug?: AuthDebug | undefined;
+};
+type MirrorAuthBase<U> = {
+    state: {
+        get: () => AuthState<U>;
+        subscribe: (listener: (state: AuthState<U>) => void) => {
+            unsubscribe: () => void;
+        };
+    };
+    getSession: () => Promise<Session<U> | null>;
+    retry: () => Promise<Session<U> | null>;
+    refresh: () => Promise<Session<U> | null>;
+    isCurrent: (session: {
+        sessionId: string;
+    }) => boolean;
+    signOut: () => Promise<void>;
+    adopt: (session: Session<U> | null) => void;
+    mount: () => () => void;
+    credentials: {
+        get: () => Promise<Credentials | null>;
+        renew: (credentials: Credentials) => Promise<Credentials | null>;
+        reject: (credentials: Credentials) => Promise<void>;
+    };
+};
+export type MirrorAuth<U, In = never> = MirrorAuthBase<U> & ([
+    In
+] extends [
+    never
+] ? unknown : {
+    signIn: (input: In) => Promise<Session<U>>;
+});
+export declare function createMirrorAuth<U, In = never>(options: MirrorAuthBaseOptions<U, In> & EndpointOption): MirrorAuth<U, In>;
+export declare function createMirrorAuth<U, In = never>(options: MirrorAuthBaseOptions<U, In> & ServerFunctions<U>): MirrorAuth<U, In>;
+export declare function createMirrorAuth<U, In = never>(options: MirrorAuthOptions<U, In>): MirrorAuth<U, In>;
+
+// dist/core/register.d.ts
+import type { AuthClient } from "./types.js";
+export interface Register {
+}
+type RegisterableAuth = Pick<AuthClient<unknown, unknown>, "state" | "mount" | "getSession" | "signOut" | "isCurrent" | "credentials">;
+export type RegisteredAuth = Register extends {
+    readonly auth: infer Client;
+} ? Client extends RegisterableAuth ? Client : never : AuthClient<unknown, unknown>;
+
+// dist/core/return-to.d.ts
+export type SafeReturnToOptions = {
+    loginPath?: string | readonly string[] | undefined;
+};
+export declare function safeReturnTo(value: unknown, options?: SafeReturnToOptions): string;
+export declare function loginHref(loginPath: string, returnTo: string): string;
+
+// dist/core/signed-in.d.ts
+import type { AuthState } from "./types.js";
+export declare function isSignedIn<U>(state: AuthState<U>): state is Extract<AuthState<U>, {
+    status: "authenticated" | "refreshing";
+}>;
+
+// dist/core/sources.d.ts
+import type { StandardSchemaV1 } from "@standard-schema/spec";
+export type AccessTokenUser<C, U> = {
+    readonly kind: "accessToken";
+    readonly claims: StandardSchemaV1<unknown, C>;
+    readonly map: (claims: C) => U;
+    readonly decode: (accessToken: string) => unknown;
+};
+export type UserSource = StandardSchemaV1 | AccessTokenUser<any, any>;
+export type FromAccessTokenOptions = {
+    decode?: ((accessToken: string) => unknown) | undefined;
+};
+export declare function fromAccessToken<S extends StandardSchemaV1, U = StandardSchemaV1.InferOutput<S>>(claims: S, map?: (claims: StandardSchemaV1.InferOutput<S>) => U, options?: FromAccessTokenOptions): AccessTokenUser<StandardSchemaV1.InferOutput<S>, U>;
+
+// dist/core/storage.d.ts
+type MaybePromise<T> = T | Promise<T>;
+export type AuthStorage = {
+    get: (key: string) => MaybePromise<string | null>;
+    set: (key: string, value: string, meta: {
+        expiresAt: number;
+    }) => MaybePromise<void>;
+    remove: (key: string) => MaybePromise<void>;
+    subscribe?: ((key: string, onChange: () => void) => () => void) | undefined;
+    lock?: (<T>(name: string, signal: AbortSignal, work: () => Promise<T>) => Promise<T>) | undefined;
+    debug?: ((key: string, report: (message: string, data?: Record<string, unknown>) => void, sensitive: boolean) => void) | undefined;
+};
+export type WebStorageOptions = {
+    area?: "local" | "session" | undefined;
+};
+export declare function webStorage(options?: WebStorageOptions): AuthStorage;
+export declare function memoryStorage(): AuthStorage;
+
+// dist/core/types.d.ts
+import type { StandardSchemaV1 } from "@standard-schema/spec";
+import type { AuthDebug } from "./debug.js";
+import type { AuthError } from "./errors.js";
+import type { AccessTokenUser, UserSource } from "./sources.js";
+import type { AuthStorage } from "./storage.js";
+export type User<Src extends UserSource> = Src extends AccessTokenUser<any, infer U> ? U : Src extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<Src> : never;
+export type UserInput<Src extends UserSource> = Src extends AccessTokenUser<any, any> ? never : Src extends StandardSchemaV1 ? StandardSchemaV1.InferInput<Src> : never;
+export type Tokens = {
+    accessToken: string;
+    refreshToken?: string | undefined;
+    expiresIn?: number | undefined;
+    expiresAt?: number | undefined;
+};
+export type SignInInput<I> = [
+    I
+] extends [
+    never
+] ? Tokens & {
+    user?: undefined;
+} : Tokens & {
+    user: I;
+};
+export type RefreshResult<I = never> = (Tokens & ([
+    I
+] extends [
+    never
+] ? {
+    user?: undefined;
+} : {
+    user?: I | undefined;
+})) | null;
+export type RefreshFn<I = never> = (context: {
+    refreshToken: string;
+    signal: AbortSignal;
+}) => Promise<RefreshResult<I>>;
+export type RevokeFn = (context: {
+    accessToken: string;
+    refreshToken?: string | undefined;
+    signal: AbortSignal;
+}) => Promise<void>;
+export type Session<U> = Readonly<{
+    sessionId: string;
+    user: U;
+}>;
+export type Credentials = Readonly<{
+    sessionId: string;
+    accessToken: string;
+    expiresAt?: number | undefined;
+}>;
+export type AuthStatus = "initializing" | "authenticated" | "refreshing" | "locked" | "unauthenticated" | "unavailable";
+type StateFields = {
+    readonly version: number;
+    readonly error: AuthError | null;
+};
+type SignedInState<U, Status extends AuthStatus> = StateFields & {
+    readonly status: Status;
+    readonly user: U;
+    readonly sessionId: string;
+};
+type SignedOutState<Status extends AuthStatus> = StateFields & {
+    readonly status: Status;
+    readonly user: null;
+    readonly sessionId: null;
+};
+export type AuthState<U> = SignedInState<U, "authenticated"> | SignedInState<U, "refreshing"> | SignedInState<U, "locked"> | SignedOutState<"initializing"> | SignedOutState<"unauthenticated"> | (StateFields & {
+    readonly status: "unavailable";
+    readonly user: null;
+    readonly sessionId: string | null;
+});
+type AuthClientBase<U, I> = {
+    state: {
+        get: () => AuthState<U>;
+        subscribe: (listener: (state: AuthState<U>) => void) => {
+            unsubscribe: () => void;
+        };
+    };
+    signIn: (input: SignInInput<I>) => Promise<void>;
+    signOut: () => Promise<void>;
+    getSession: () => Promise<Session<U> | null>;
+    retry: () => Promise<Session<U> | null>;
+    refresh: () => Promise<Session<U> | null>;
+    isCurrent: (session: {
+        sessionId: string;
+    }) => boolean;
+    lock: () => Promise<void>;
+    unlock: () => Promise<Session<U> | null>;
+    mount: () => () => void;
+    credentials: {
+        get: () => Promise<Credentials | null>;
+        renew: (credentials: Credentials) => Promise<Credentials | null>;
+        reject: (credentials: Credentials) => Promise<void>;
+    };
+};
+export type AuthClient<U, I> = AuthClientBase<U, I> & ([
+    I
+] extends [
+    never
+] ? unknown : {
+    updateUser: (input: I | (() => Promise<I>)) => Promise<void>;
+});
+export type AuthLocking = {
+    seal: (payload: string) => string | Promise<string>;
+    open: (sealed: string) => string | Promise<string>;
+};
+export type AuthOptions<Src extends UserSource> = {
+    name: string;
+    user: Src;
+    storage: AuthStorage;
+    refresh?: RefreshFn<NoInfer<UserInput<Src>>> | undefined;
+    revoke?: RevokeFn | undefined;
+    maxAge?: number | undefined;
+    debug?: AuthDebug | undefined;
+    locking?: (Src extends AccessTokenUser<any, any> ? never : true | AuthLocking) | undefined;
+};
+
+// dist/effect/auth.d.ts
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import type { SessionOf, UserOf } from "../core/infer.js";
+import type { Register, RegisteredAuth } from "../core/register.js";
+import type { Credentials } from "../core/types.js";
+import type { RequestAuth } from "../server/auth.js";
+import { type AuthFailure, fromAuthError } from "./failure.js";
+export type AuthServiceClient = {
+    state: {
+        get: () => unknown;
+        subscribe: (listener: (state: unknown) => void) => {
+            unsubscribe: () => void;
+        };
+    };
+    signIn?: ((input: never) => Promise<unknown>) | undefined;
+    signOut: () => Promise<void>;
+    getSession: () => Promise<unknown>;
+    isCurrent: (session: {
+        sessionId: string;
+    }) => boolean;
+    credentials: {
+        get: () => Promise<Credentials | null>;
+        renew: (credentials: Credentials) => Promise<Credentials | null>;
+        reject: (credentials: Credentials) => Promise<void>;
+    };
+};
+export type AuthLayerClient = Register extends {
+    readonly auth: object;
+} ? RegisteredAuth | RequestAuth<UserOf<RegisteredAuth>, any> | RequestAuth<UserOf<RegisteredAuth>, never> : AuthServiceClient;
+export type RegisteredSession = SessionOf<RegisteredAuth>;
+export type RegisteredState = ReturnType<RegisteredAuth["state"]["get"]>;
+export type RegisteredSignIn = RegisteredAuth extends {
+    signIn: (input: infer Input) => Promise<unknown>;
+} ? Input : never;
+export type RegisteredUserInput = RegisteredAuth extends {
+    updateUser: (input: infer Input) => Promise<void>;
+} ? Exclude<Input, () => Promise<unknown>> : never;
+declare const AuthService: Context.ServiceClass<Auth, "@monarcode/session-kit/effect/Auth", RegisteredAuth>;
+export declare class Auth extends AuthService {
+    static readonly layer: (client: AuthLayerClient) => Layer.Layer<Auth>;
+    static readonly session: Effect.Effect<RegisteredSession, AuthFailure, Auth>;
+    static readonly sessionOption: Effect.Effect<Option.Option<RegisteredSession>, AuthFailure, Auth>;
+    static readonly credentials: Effect.Effect<Credentials, AuthFailure, Auth>;
+    static readonly renew: (credentials: Credentials) => Effect.Effect<Credentials, AuthFailure, Auth>;
+    static readonly signIn: (input: RegisteredSignIn) => Effect.Effect<void, AuthFailure, Auth>;
+    static readonly signOut: Effect.Effect<void, AuthFailure, Auth>;
+    static readonly updateUser: <E = never, R = never>(input: RegisteredUserInput | Effect.Effect<RegisteredUserInput, E, R>) => Effect.Effect<void, AuthFailure | E, Auth | R>;
+    static readonly changes: Stream.Stream<RegisteredState, never, Auth>;
+    static readonly fromAuthError: typeof fromAuthError;
+}
+
+// dist/effect/failure.d.ts
+import * as Effect from "effect/Effect";
+import { AuthError, type AuthErrorCode } from "../core/errors.js";
+export type AuthFailureCode = Exclude<AuthErrorCode, "INVALID_OPTIONS">;
+declare const AuthFailure_base: new <A extends Record<string, any> = {}>(args: import("effect/Types").VoidIfEmpty<{
+    readonly [P in keyof A as P extends "_tag" ? never : P]: A[P];
+}>) => import("effect/Cause").YieldableError & {
+    readonly _tag: "AuthFailure";
+} & Readonly<A>;
+export declare class AuthFailure extends AuthFailure_base<{
+    readonly code: AuthFailureCode;
+    readonly message: string;
+    readonly cause: AuthError;
+}> {
+}
+export declare function fromAuthError(error: unknown): Effect.Effect<never, AuthFailure>;
+
+// dist/effect/index.d.ts
+export { Auth } from "./auth.js";
+export { AuthFailure } from "./failure.js";
+export type { AuthLayerClient, AuthServiceClient, RegisteredSession, RegisteredSignIn, RegisteredState, RegisteredUserInput, } from "./auth.js";
+export type { AuthFailureCode } from "./failure.js";
+
+// dist/effetch/index.d.ts
+import { Fetch } from "@monarcode/effetch";
+import { Auth } from "../effect/auth.js";
+import { type AuthFailure } from "../effect/failure.js";
+export interface SessionBearerOptions {
+    baseUrl: string;
+    optional?: boolean | undefined;
+    signOutOnRepeated401?: boolean | undefined;
+}
+export type SessionBearerPlugin = Fetch.Plugin<"sessionBearer", AuthFailure, Auth, {
+    readonly optional: boolean;
+    readonly signOutOnRepeated401: boolean;
+}>;
+export declare function sessionBearer(options: SessionBearerOptions): SessionBearerPlugin;
+
+// dist/expo/deep-link.d.ts
+import { type SafeReturnToOptions } from "../core/return-to.js";
+import type { AuthSource } from "../react/context.js";
+export type RememberDeepLinkOptions = SafeReturnToOptions;
+export declare function rememberDeepLink(auth: AuthSource, url: string, options?: RememberDeepLinkOptions): void;
+export type DeepLinkHandler = (event: {
+    path: string;
+    initial: boolean;
+}) => string;
+export declare function deepLinkHandler(auth: AuthSource, options?: RememberDeepLinkOptions): DeepLinkHandler;
+
+// dist/expo/gate.d.ts
+import { type ReactElement, type ReactNode } from "react";
+import { type RetryableSource, type UnavailableProps } from "../react/context.js";
+export type { UnavailableProps };
+export type SessionGateProps = {
+    children?: ReactNode | undefined;
+    unavailable?: ((props: UnavailableProps) => ReactNode) | undefined;
+    client?: RetryableSource | undefined;
+    ready?: boolean | undefined;
+};
+export declare function SessionGate({ children, unavailable, client, ready, }: SessionGateProps): ReactElement;
+
+// dist/expo/index.d.ts
+export { deepLinkHandler, rememberDeepLink } from "./deep-link.js";
+export { SessionGate } from "./gate.js";
+export { secureStorage } from "./secure-storage.js";
+export type { DeepLinkHandler, RememberDeepLinkOptions } from "./deep-link.js";
+export type { SessionGateProps, UnavailableProps } from "./gate.js";
+export type { SecureStorageOptions } from "./secure-storage.js";
+
+// dist/expo/secure-storage.d.ts
+import { type KeychainAccessibilityConstant } from "expo-secure-store";
+import type { AuthStorage } from "../core/storage.js";
+export type SecureStorageOptions = {
+    keychainAccessible?: KeychainAccessibilityConstant | undefined;
+    clearOnReinstall?: boolean | undefined;
+};
+export declare function secureStorage(options?: SecureStorageOptions): AuthStorage;
+
+// dist/http/index.d.ts
+import type { AuthClient } from "../core/types.js";
+export type AuthFetchClient = Pick<AuthClient<unknown, unknown>, "credentials" | "isCurrent" | "state">;
+export type AuthFetchOptions = {
+    baseUrl: string;
+    optional?: boolean | undefined;
+    signOutOnRepeated401?: boolean | undefined;
+};
+export type AuthFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+export declare function createAuthFetch(auth: AuthFetchClient, options: AuthFetchOptions): AuthFetch;
+
+// dist/index.d.ts
+export { createAuth } from "./core/client.js";
+export { AuthError } from "./core/errors.js";
+export { createMirrorAuth } from "./core/mirror.js";
+export { loginHref, safeReturnTo } from "./core/return-to.js";
+export { isSignedIn } from "./core/signed-in.js";
+export { fromAccessToken } from "./core/sources.js";
+export { memoryStorage, webStorage } from "./core/storage.js";
+export type { AuthDebug, AuthDebugEvent, AuthDebugOptions, AuthDebugType, } from "./core/debug.js";
+export type { AuthErrorCode, AuthErrorOptions } from "./core/errors.js";
+export type { SessionOf, UserOf } from "./core/infer.js";
+export type { ClientCredentials, MirrorAuth, MirrorAuthOptions, MirrorCredentials, } from "./core/mirror.js";
+export type { Register, RegisteredAuth } from "./core/register.js";
+export type { SafeReturnToOptions } from "./core/return-to.js";
+export type { AccessTokenUser, FromAccessTokenOptions, UserSource, } from "./core/sources.js";
+export type { AuthStorage, WebStorageOptions } from "./core/storage.js";
+export type { AuthClient, AuthLocking, AuthOptions, AuthState, AuthStatus, Credentials, RefreshFn, RefreshResult, RevokeFn, Session, SignInInput, Tokens, User, UserInput, } from "./core/types.js";
+
+// dist/next/index.d.ts
+import type { Session, SignInInput } from "../core/types.js";
+import { type RequestAuth, type ServerAuth } from "../server/auth.js";
+import { type CookieJar, type CookieOptions } from "../server/cookies.js";
+export type NextCookies = {
+    get: (name: string) => {
+        value: string;
+    } | undefined;
+    set: (name: string, value: string, options: CookieOptions) => unknown;
+    delete: (options: {
+        name: string;
+    } & Omit<CookieOptions, "maxAge">) => unknown;
+};
+export type ProxyRequest = {
+    cookies: Pick<NextCookies, "get">;
+};
+export type ProxyResponse = {
+    cookies: Pick<NextCookies, "set" | "delete">;
+};
+export type NextJarOptions = {
+    writable?: boolean | undefined;
+};
+export declare function nextJar(store: NextCookies, options?: NextJarOptions): CookieJar;
+export declare function proxyJar(request: ProxyRequest, response: ProxyResponse): CookieJar;
+export type NextSessionOptions = {
+    cookies: () => Promise<NextCookies>;
+    redirect: (url: string) => never;
+    loginPath?: string | undefined;
+    within?: number | undefined;
+};
+export type NextSession<U, I> = {
+    [K in keyof NextSessionMembers<U, I> as K extends "updateUser" ? [
+        I
+    ] extends [
+        never
+    ] ? never : K : K]: NextSessionMembers<U, I>[K];
+};
+type NextSessionMembers<U, I> = NextSessionBase<U, I> & {
+    updateUser: (input: I | (() => Promise<I>)) => Promise<Session<U>>;
+};
+type NextSessionBase<U, I> = {
+    get: () => Promise<Session<U> | null>;
+    require: (path: string) => Promise<Session<U>>;
+    redirectIfSignedIn: (redirectTo: unknown) => Promise<void>;
+    readOnly: () => Promise<RequestAuth<U, I>>;
+    writable: () => Promise<RequestAuth<U, I>>;
+    signIn: (input: SignInInput<I>) => Promise<Session<U>>;
+    signOut: () => Promise<void>;
+    refresh: <R extends ProxyResponse>(request: ProxyRequest, response: R) => Promise<R>;
+};
+export declare function nextSession<U, I>(serverAuth: ServerAuth<U, I>, options: NextSessionOptions): NextSession<U, I>;
+export type NextSessionRoute = {
+    GET: (request: Request) => Promise<Response>;
+    POST: (request: Request) => Promise<Response>;
+};
+export type NextSessionRouteOptions = {
+    cookies: () => Promise<NextCookies>;
+};
+export declare function sessionRoute<U, I>(serverAuth: ServerAuth<U, I>, options: NextSessionRouteOptions): NextSessionRoute;
+export {};
+
+// dist/react-router/guards.d.ts
+import { type GuardClient } from "../core/guard.js";
+import type { Session } from "../core/types.js";
+export type RequireSessionOptions = RequireSessionLoaderOptions & {
+    request: Request;
+};
+export type RequireSessionLoaderOptions = {
+    loginPath?: string | undefined;
+    basename?: string | undefined;
+};
+export type RequireSessionLoader<U> = (args: {
+    request: Request;
+}) => Promise<{
+    session: Session<U>;
+}>;
+export declare function requireSession<U>(auth: GuardClient<U>, options: RequireSessionOptions): Promise<{
+    session: Session<U>;
+}>;
+export declare function requireSessionLoader<U>(auth: GuardClient<U>, options?: RequireSessionLoaderOptions): RequireSessionLoader<U>;
+export type RedirectIfSignedInOptions = RedirectIfSignedInLoaderOptions & {
+    redirectTo: unknown;
+};
+export type RedirectIfSignedInLoaderOptions = {
+    loginPath?: string | readonly string[] | undefined;
+};
+export type RedirectIfSignedInLoader = (args: {
+    request: Request;
+}) => Promise<null>;
+export declare function redirectIfSignedIn(auth: GuardClient<unknown>, options: RedirectIfSignedInOptions): Promise<void>;
+export declare function redirectIfSignedInLoader(auth: GuardClient<unknown>, options?: RedirectIfSignedInLoaderOptions): RedirectIfSignedInLoader;
+
+// dist/react-router/index.d.ts
+export { redirectIfSignedIn, redirectIfSignedInLoader, requireSession, requireSessionLoader, } from "./guards.js";
+export { SessionOutlet } from "./outlet.js";
+export { useAuthRevalidation } from "./revalidation.js";
+export type { RedirectIfSignedInLoader, RedirectIfSignedInLoaderOptions, RedirectIfSignedInOptions, RequireSessionLoader, RequireSessionLoaderOptions, RequireSessionOptions, } from "./guards.js";
+export type { SessionOutletProps } from "./outlet.js";
+export type { UnavailableProps } from "../react/context.js";
+
+// dist/react-router/outlet.d.ts
+import { type ReactElement, type ReactNode } from "react";
+import { type RetryableSource, type UnavailableProps } from "../react/context.js";
+export type SessionOutletProps = {
+    loginPath?: string | undefined;
+    pending?: ReactNode | undefined;
+    unavailable?: ((props: UnavailableProps) => ReactNode) | undefined;
+    client?: RetryableSource | undefined;
+};
+export declare function SessionOutlet({ loginPath, pending, unavailable, client, }: SessionOutletProps): ReactElement;
+
+// dist/react-router/revalidation.d.ts
+import { type AuthSource } from "../react/context.js";
+export declare function useAuthRevalidation(client?: AuthSource): void;
+
+// dist/react-router/server.d.ts
+import { type SafeReturnToOptions } from "../core/return-to.js";
+import type { Session } from "../core/types.js";
+import { type RequestAuth, type ServerAuth, type SessionMiddlewareOptions } from "../server/auth.js";
+import type { CookieJar } from "../server/cookies.js";
+export type RouterContextLike = {
+    get: (key: never) => unknown;
+    set: (key: never, value: never) => unknown;
+};
+export declare function cookieJarMiddleware({ request, context }: {
+    request: Request;
+    context: RouterContextLike;
+}, next: () => Promise<Response>): Promise<Response>;
+export declare function routerJar(context: RouterContextLike): CookieJar;
+export declare function routerAuth<U, I>(serverAuth: ServerAuth<U, I>): (context: RouterContextLike) => RequestAuth<U, I>;
+export type RouterArgs = {
+    request: Request;
+    context: RouterContextLike;
+    url?: URL | undefined;
+};
+export type RouterMiddleware = (args: RouterArgs, next: () => Promise<Response>) => Promise<Response>;
+export declare function sessionMiddleware<U, I>(serverAuth: ServerAuth<U, I>, options?: SessionMiddlewareOptions): RouterMiddleware[];
+export type SessionGuardOptions = {
+    loginPath?: string | undefined;
+    basename?: string | undefined;
+};
+export type SessionGuard<U> = RouterMiddleware & {
+    readonly session: (context: RouterContextLike) => Session<U>;
+};
+export declare function requireSession<U, I>(serverAuth: ServerAuth<U, I>, options?: SessionGuardOptions): SessionGuard<U>;
+export type RouterLoader = (args: RouterArgs) => Promise<null>;
+export declare function redirectIfSignedIn<U, I>(serverAuth: ServerAuth<U, I>, options?: SafeReturnToOptions): RouterLoader;
+export type RouterSessionRoute = {
+    loader: (args: RouterArgs) => Promise<Response>;
+    action: (args: RouterArgs) => Promise<Response>;
+};
+export declare function sessionRoute<U, I>(serverAuth: ServerAuth<U, I>): RouterSessionRoute;
+
+// dist/react/context.d.ts
+import { AuthError } from "../core/errors.js";
+import type { AuthClient } from "../core/types.js";
+export type AuthSource = Pick<AuthClient<unknown, unknown>, "state" | "mount">;
+export type StateOf<Client extends AuthSource> = ReturnType<Client["state"]["get"]>;
+export type RetryableSource = AuthSource & Pick<AuthClient<unknown, unknown>, "retry">;
+export type UnavailableProps = {
+    error: AuthError | null;
+    retry: () => void;
+};
+
+// dist/react/hooks.d.ts
+import { type ReactElement, type ReactNode } from "react";
+import type { Register, RegisteredAuth } from "../core/register.js";
+import type { AuthClient } from "../core/types.js";
+import { type AuthSource, type StateOf } from "./context.js";
+export type AuthHooksOptions<Client extends AuthSource> = {
+    useClient?: (() => Client) | undefined;
+};
+export type AuthProviderProps<Client extends AuthSource> = {
+    client: Client;
+    children?: ReactNode | undefined;
+};
+export type AuthHooks<Client extends AuthSource> = {
+    AuthProvider: (props: AuthProviderProps<Client>) => ReactElement;
+    useAuthClient: () => Client;
+    useAuth: {
+        (): StateOf<Client>;
+        <T>(selector: (state: StateOf<Client>) => T): T;
+    };
+};
+export declare function createAuthHooks<Client extends AuthSource>(options?: AuthHooksOptions<Client>): AuthHooks<Client>;
+export type ProvidedAuth = Register extends {
+    readonly auth: unknown;
+} ? RegisteredAuth : Pick<AuthClient<unknown, unknown>, "state" | "mount" | "getSession" | "signOut" | "isCurrent" | "credentials">;
+export declare function AuthProvider(props: AuthProviderProps<ProvidedAuth>): ReactElement;
+export declare const useAuth: {
+    (): StateOf<ProvidedAuth>;
+    <T>(selector: (state: StateOf<ProvidedAuth>) => T): T;
+};
+export declare function useAuthClient(): ProvidedAuth;
+
+// dist/react/index.d.ts
+export { AuthProvider, createAuthHooks, useAuth, useAuthClient, } from "./hooks.js";
+export { useMirrorAuth } from "./mirror.js";
+export type { AuthSource, StateOf } from "./context.js";
+export type { AuthHooks, AuthHooksOptions, AuthProviderProps, ProvidedAuth, } from "./hooks.js";
+export type { UseMirrorAuthOptions } from "./mirror.js";
+
+// dist/react/mirror.d.ts
+import type { MirrorAuth } from "../core/mirror.js";
+import type { Session } from "../core/types.js";
+export interface UseMirrorAuthOptions<U, C extends MirrorAuth<U>> {
+    create: (session: Session<U> | null) => C;
+    session: Session<U> | null;
+    onChange: () => unknown;
+}
+export declare function useMirrorAuth<U, C extends MirrorAuth<U>>(options: UseMirrorAuthOptions<U, C>): C;
+
+// dist/server/auth.d.ts
+import type { AuthDebug } from "../core/debug.js";
+import type { ClientCredentials } from "../core/mirror.js";
+import { type UserSource } from "../core/sources.js";
+import type { AuthClient, Credentials, RefreshFn, RevokeFn, Session, SignInInput, User, UserInput } from "../core/types.js";
+import { type CookieJar } from "./cookies.js";
+export type SessionCookieOptions = {
+    secure?: boolean | undefined;
+    sameSite?: "lax" | "strict" | "none" | undefined;
+    path?: string | undefined;
+    domain?: string | undefined;
+};
+export type ServerAuthOptions<Src extends UserSource> = {
+    name: string;
+    user: Src;
+    secret: string | readonly string[];
+    refresh?: RefreshFn<NoInfer<UserInput<Src>>> | undefined;
+    revoke?: RevokeFn | undefined;
+    maxAge?: number | undefined;
+    cookie?: SessionCookieOptions | undefined;
+    clientCredentials?: boolean | undefined;
+    debug?: AuthDebug | undefined;
+};
+export type RefreshIfDueOptions = {
+    within?: number | undefined;
+};
+export type SessionMiddlewareOptions = {
+    within?: number | undefined;
+    cacheControl?: string | false | undefined;
+};
+declare const requestAuth: unique symbol;
+type RequestAuthBase<U, I> = {
+    [requestAuth]: true;
+    getSession: () => Promise<Session<U> | null>;
+    refreshIfDue: (options?: RefreshIfDueOptions) => Promise<Session<U> | null>;
+    signIn: (input: SignInInput<I>) => Promise<Session<U>>;
+    signOut: () => Promise<void>;
+    credentials: Readonly<{
+        get: () => Promise<Credentials | null>;
+        renew: (credentials: Credentials) => Promise<Credentials | null>;
+        reject: (credentials: Credentials) => Promise<void>;
+    }>;
+    clientCredentials: Readonly<{
+        get: () => Promise<ClientCredentials | null>;
+        renew: (credentials: unknown) => Promise<ClientCredentials | null>;
+    }>;
+    isCurrent: (session: {
+        sessionId: string;
+    }) => boolean;
+    state: Readonly<AuthClient<U, never>["state"]>;
+};
+export type RequestAuth<U, I> = {
+    readonly [K in keyof RequestAuthMembers<U, I> as K extends "updateUser" ? [
+        I
+    ] extends [
+        never
+    ] ? never : K : K]: RequestAuthMembers<U, I>[K];
+};
+type RequestAuthMembers<U, I> = RequestAuthBase<U, I> & {
+    updateUser: (input: I | (() => Promise<I>)) => Promise<Session<U>>;
+};
+type ServerAuthBase<U, I> = {
+    getSession: (jar: CookieJar) => Promise<Session<U> | null>;
+    refreshIfDue: (jar: CookieJar, options?: RefreshIfDueOptions) => Promise<Session<U> | null>;
+    signIn: (jar: CookieJar, input: SignInInput<I>) => Promise<Session<U>>;
+    signOut: (jar: CookieJar) => Promise<void>;
+    credentials: {
+        get: (jar: CookieJar) => Promise<Credentials | null>;
+        renew: (jar: CookieJar, credentials: Credentials) => Promise<Credentials | null>;
+        reject: (jar: CookieJar, credentials: Credentials) => Promise<void>;
+    };
+    clientCredentials: {
+        get: (jar: CookieJar) => Promise<ClientCredentials | null>;
+        renew: (jar: CookieJar, credentials: unknown) => Promise<ClientCredentials | null>;
+    };
+    forRequest: (jar: CookieJar) => RequestAuth<U, I>;
+};
+export type ServerAuth<U, I> = {
+    [K in keyof ServerAuthMembers<U, I> as K extends "updateUser" ? [
+        I
+    ] extends [
+        never
+    ] ? never : K : K]: ServerAuthMembers<U, I>[K];
+};
+type ServerAuthMembers<U, I> = ServerAuthBase<U, I> & {
+    updateUser: (jar: CookieJar, input: I | (() => Promise<I>)) => Promise<Session<U>>;
+};
+export declare function createServerAuth<Src extends UserSource>(options: ServerAuthOptions<Src>): ServerAuth<User<Src>, UserInput<Src>>;
+
+// dist/server/cookies.d.ts
+export type CookieOptions = Readonly<{
+    httpOnly: true;
+    secure: boolean;
+    sameSite: "lax" | "strict" | "none";
+    path: string;
+    domain?: string | undefined;
+    maxAge?: number | undefined;
+}>;
+export type CookieJar = {
+    get: (name: string) => string | undefined;
+    set: (name: string, value: string, options: CookieOptions) => void;
+    delete: (name: string, options: CookieOptions) => void;
+    readonly writable: boolean;
+};
+
+// dist/server/handler.d.ts
+import type { ServerAuth } from "./auth.js";
+import type { CookieJar } from "./cookies.js";
+export type SessionHandler = (request: Request, jar: CookieJar) => Promise<Response>;
+export declare function sessionHandler<U, I>(serverAuth: ServerAuth<U, I>): SessionHandler;
+
+// dist/server/index.d.ts
+export { createServerAuth } from "./auth.js";
+export { sessionHandler } from "./handler.js";
+export type { ClientCredentials } from "../core/mirror.js";
+export type { RefreshIfDueOptions, RequestAuth, ServerAuth, ServerAuthOptions, SessionCookieOptions, SessionMiddlewareOptions, } from "./auth.js";
+export type { CookieJar, CookieOptions } from "./cookies.js";
+export type { SessionHandler } from "./handler.js";
+
+// dist/tanstack-router/connect.d.ts
+import { type AuthSource } from "../react/context.js";
+export type AuthRouter = {
+    options: {
+        context: {
+            auth: AuthSource;
+        };
+    };
+    invalidate: () => Promise<unknown>;
+    clearCache: () => void;
+    isServer?: boolean | undefined;
+};
+export declare function connectAuth(router: AuthRouter): () => void;
+
+// dist/tanstack-router/guards.d.ts
+import { type GuardClient } from "../core/guard.js";
+import type { Session } from "../core/types.js";
+export type RequireSessionOptions = {
+    location: {
+        href: string;
+    };
+    loginPath?: string | undefined;
+};
+export declare function requireSession<U>(auth: GuardClient<U>, options: RequireSessionOptions): Promise<{
+    session: Session<U>;
+}>;
+export type RedirectIfSignedInOptions = {
+    redirectTo: unknown;
+    loginPath?: string | readonly string[] | undefined;
+};
+export declare function redirectIfSignedIn(auth: GuardClient<unknown>, options: RedirectIfSignedInOptions): Promise<void>;
+
+// dist/tanstack-router/index.d.ts
+import { type Register } from "@tanstack/react-router";
+import { type AuthSource, type StateOf } from "../react/context.js";
+export { connectAuth } from "./connect.js";
+export { redirectIfSignedIn, requireSession } from "./guards.js";
+export { SessionOutlet } from "./outlet.js";
+export type { AuthRouter } from "./connect.js";
+export type { RedirectIfSignedInOptions, RequireSessionOptions, } from "./guards.js";
+export type { SessionOutletProps } from "./outlet.js";
+export type RouterAuth = Register extends {
+    router: {
+        options: {
+            context: {
+                auth?: infer Client;
+            };
+        };
+    };
+} ? NonNullable<Client> extends AuthSource ? NonNullable<Client> : never : never;
+export declare function useAuthClient(): RouterAuth;
+export declare const useAuth: {
+    (): StateOf<RouterAuth>;
+    <T>(selector: (state: StateOf<RouterAuth>) => T): T;
+};
+
+// dist/tanstack-router/outlet.d.ts
+import { type ReactElement, type ReactNode } from "react";
+import { type AuthSource } from "../react/context.js";
+export type SessionOutletProps = {
+    pending?: ReactNode | undefined;
+    client?: AuthSource | undefined;
+};
+export declare function SessionOutlet({ pending, client, }: SessionOutletProps): ReactElement;
+
+// dist/tanstack-start/index.d.ts
+import { type MirrorAuth } from "../core/mirror.js";
+import { type AuthRouter } from "../tanstack-router/connect.js";
+type SessionRouter<U> = AuthRouter & {
+    options: {
+        context: {
+            auth: MirrorAuth<U>;
+        };
+        dehydrate?: (() => unknown) | undefined;
+        hydrate?: ((dehydrated: never) => unknown) | undefined;
+    };
+};
+export declare function connectSession<U>(router: SessionRouter<U>): () => void;
+export declare function loadSession<U>(auth: MirrorAuth<U>): Promise<void>;
+export {};
+
+// dist/tanstack-start/server.d.ts
+import type { RequestServerFn } from "@tanstack/react-start";
+import { type RequestAuth, type ServerAuth, type SessionMiddlewareOptions } from "../server/auth.js";
+import type { CookieJar } from "../server/cookies.js";
+export declare function startJar(): CookieJar;
+export declare function startAuth<U, I>(serverAuth: ServerAuth<U, I>): RequestAuth<U, I>;
+export declare function refreshSession<U, I, TRegister = {}, TMiddlewares = undefined>(serverAuth: ServerAuth<U, I>, options?: SessionMiddlewareOptions): RequestServerFn<TRegister, TMiddlewares, undefined>;
+export type StartSessionRoute = {
+    GET: (context: {
+        request: Request;
+    }) => Promise<Response>;
+    POST: (context: {
+        request: Request;
+    }) => Promise<Response>;
+};
+export declare function sessionRoute<U, I>(serverAuth: ServerAuth<U, I>): StartSessionRoute;

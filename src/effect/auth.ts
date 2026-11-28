@@ -161,6 +161,17 @@ export type RegisteredUserInput = RegisteredAuth extends {
 	? Exclude<Input, () => Promise<unknown>>
 	: never;
 
+// Typed by name, so the published declarations keep `RegisteredAuth` for an
+// app's `Register` to resolve. Inferred, tsc resolves it when the package
+// builds, with nothing registered, and `yield* Auth` loses the user's type.
+const AuthService: Context.ServiceClass<
+	Auth,
+	"@monarcode/session-kit/effect/Auth",
+	RegisteredAuth
+> = Context.Service<Auth, RegisteredAuth>()(
+	"@monarcode/session-kit/effect/Auth",
+);
+
 /**
  * Your auth client as an Effect service. Its Effects read the session, get
  * an access token for API calls, sign in and out, update the user, and
@@ -214,9 +225,7 @@ export type RegisteredUserInput = RegisteredAuth extends {
  *
  * @since 0.1.0
  */
-export class Auth extends Context.Service<Auth, RegisteredAuth>()(
-	"@monarcode/session-kit/effect/Auth",
-) {
+export class Auth extends AuthService {
 	/**
 	 * Provides `client` as the {@link Auth} service.
 	 *

@@ -55,10 +55,10 @@ those same checked examples, so the code shown is code that compiles.
   generated from that JSDoc.
 - One docs version per release line (`0.1`, `0.2`, …). The current line is at
   `/docs/…`; older lines are snapshots at `/docs/<line>/…`, switched with a
-  version dropdown. The live site shows the newest release (Cloudflare's
-  production branch `site`); `main` deploys as a preview.
-- The package is pre-1.0 and in release candidates: the 0.1 API is frozen,
-  and later 0.1 releases only add to it.
+  version dropdown. The live site shows the release on npm's `latest` tag
+  (Cloudflare's production branch `site`); `main` deploys as a preview.
+- The package is at 0.1, its first stable line: an update within 0.1.x
+  doesn't break code written for 0.1.0 (Compatibility, "Versioning").
 
 ## Capabilities and Constraints
 

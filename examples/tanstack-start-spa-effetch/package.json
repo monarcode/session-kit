@@ -9,18 +9,18 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
-		"@effect/atom-react": "4.1.3",
-		"@monarcode/effetch": "0.1.0-rc.4",
-		"@monarcode/effetch-query": "0.1.0-rc.4",
+		"@effect/atom-react": "4.1.7",
+		"@monarcode/effetch": "0.1.0",
+		"@monarcode/effetch-query": "0.1.0",
 		"@monarcode/session-kit": "workspace:*",
 		"@tanstack/react-router": "1.170.46",
-		"@tanstack/react-start": "1.169.5",
-		"effect": "4.1.3",
+		"@tanstack/react-start": "1.169.7",
+		"effect": "4.1.7",
 		"react": "19.3.1",
 		"react-dom": "19.3.1"
 	},
 	"devDependencies": {
-		"@types/react": "19.3.0",
+		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react": "6.3.0",
 		"typescript": "6.0.3",

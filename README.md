@@ -28,8 +28,11 @@ server with TanStack Start, Next.js, and React Router, and comes with an
 [Effect](https://effect.website) service and an
 [effetch](https://github.com/monarcode/effetch) plugin.
 
-> **Release candidate.** The API is frozen for 0.1, and later 0.1 releases
-> only add to it. See the [release notes](./CHANGELOG.md).
+> **Versioning.** An update within 0.1.x doesn't break code written for
+> 0.1.0, and keeps restoring the sessions your users saved. Breaking changes
+> wait for 0.2.0, with notes in the [changelog](./CHANGELOG.md).
+> [Versioning](https://session-kit.monarcode.dev/docs/reference/compatibility#versioning)
+> lists what an update can change.
 
 **Documentation: [session-kit.monarcode.dev](https://session-kit.monarcode.dev)**
 
@@ -47,9 +50,6 @@ optional: install the ones your setup uses. Session kit needs TypeScript 5.4
 or newer (Effect asks for 5.9), and
 [Compatibility](https://session-kit.monarcode.dev/docs/reference/compatibility)
 lists the supported versions.
-
-Release candidates are published to the `latest` tag, so pin an exact version
-and read the [release notes](./CHANGELOG.md) before upgrading.
 
 ## Quick start
 

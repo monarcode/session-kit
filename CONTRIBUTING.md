@@ -36,6 +36,16 @@ example:
 storage that settles every operation late, removals last, to catch ordering
 bugs. `pnpm run build:examples` builds the package and every example app.
 
+`bash scripts/compat.sh typescript 5.4` and `bash scripts/compat.sh runtime`
+check the packed package as an app installs it, with a TypeScript version
+or the Node.js on your `PATH`. CI runs them with TypeScript 5.4 and 7, and
+on Node.js 20 and 22.
+
+The tests also compare the published API with `tests/public-api.snapshot`,
+so a change to an export's types fails them. When the change is intended,
+run `pnpm run api:update`, and check in its diff that it only adds to the
+API: within 0.1.x, nothing may break code written for 0.1.0.
+
 Tests are TypeScript files that Node runs directly. Behavior tests are split
 by area and share the browser mocks in `tests/helpers.ts`. React tests mount
 real React DOM, TanStack Router, and React Router in jsdom, and server tests
@@ -59,9 +69,9 @@ pnpm --dir site run dev
 also catches MDX syntax errors and type errors in Twoslash blocks, which
 `check` doesn't build.
 
-The live site shows the newest release. Older release lines are kept as
-snapshots in `site/content/docs/<line>/`, made by `scripts/snapshot-docs.mjs`.
-[RELEASING.md](./RELEASING.md) covers both.
+The live site shows the release on npm's `latest` tag. Older release lines
+are kept as snapshots in `site/content/docs/<line>/`, made by
+`scripts/snapshot-docs.mjs`.
 
 ## Try a local build
 

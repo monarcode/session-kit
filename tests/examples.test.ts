@@ -22,11 +22,12 @@ const copies = {
 		"react-router-declarative/src/auth.ts",
 		"react-router-framework-spa/app/auth.ts",
 	],
+	// Start's server-rendered app reports a failed read in its root route, so
+	// its guarded layout has no error component.
 	"the TanStack Router guarded layout": [
 		"tanstack-router/src/routes/_authenticated.tsx",
 		"tanstack-start-spa/src/routes/_authenticated.tsx",
 		"tanstack-start-spa-effetch/src/routes/_authenticated.tsx",
-		"tanstack-start-ssr/src/routes/_authenticated.tsx",
 	],
 	"the TanStack Router login route": [
 		"tanstack-router/src/routes/login.tsx",
