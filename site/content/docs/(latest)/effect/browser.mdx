@@ -44,7 +44,7 @@ npm install @monarcode/session-kit effect @monarcode/effetch
 
 `effect` and `@monarcode/effetch` are optional peer dependencies of Session
 kit. `./effect` and `./effetch` need `effect` 4.1 or newer, and `./effetch`
-also needs `@monarcode/effetch` 0.1.0-rc.4 or newer. effetch-query has its
+also needs `@monarcode/effetch` 0.1.0 or newer in 0.1. effetch-query has its
 own install, in [Cache with effetch-query](#cache-with-effetch-query).
 
 ## 1. Describe your backend
@@ -464,7 +464,7 @@ export const logStatus = Auth.changes.pipe(
 
 effetch-query keeps what your endpoints return in a cache, and your
 components read it from there. The steps in this section are optional, and
-need React 19. To install effetch-query 0.1.0-rc.4 or newer, with its
+need React 19. To install effetch-query 0.1.0 or newer, with its
 `@effect/atom-react` peer for React, run the following command:
 
 ```npm
