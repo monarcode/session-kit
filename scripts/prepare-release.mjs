@@ -66,8 +66,15 @@ function isAfter(a, b) {
 export function chooseDistTag(version, published) {
 	const stables = published.filter((existing) => stable.test(existing));
 	// A release older than a stable one would take `latest` and move the docs
-	// back to its line. That needs a dist-tag of its own, not built yet.
-	const newer = stables.find((existing) => !isAfter(version, existing));
+	// back to its line, and a prerelease older than another one would move
+	// `next` back. That needs a dist-tag of its own, not built yet.
+	const newer = stable.test(version)
+		? stables.find((existing) => !isAfter(version, existing))
+		: published.find((existing) =>
+				stable.test(existing)
+					? !isAfter(version, existing)
+					: isAfter(existing, version),
+			);
 	if (newer)
 		throw new Error(
 			`Version ${version} isn't newer than ${newer}, which is released. The workflow can't release an older line yet.`,

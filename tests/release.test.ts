@@ -133,11 +133,12 @@ test("a stable release goes to latest, and a prerelease to next once a stable on
 	}
 });
 
-test("a release older than a stable one is refused", () => {
+test("a release older than one already out is refused", () => {
 	for (const [version, published] of [
 		["0.1.5", ["0.1.0", "0.2.0"]],
 		["0.1.0-rc.4", ["0.1.0-rc.3", "0.1.0"]],
 		["0.2.0-rc.0", ["0.1.0", "0.2.0"]],
+		["0.1.1-rc.0", ["0.1.0", "0.2.0-rc.1"]],
 	] as const) {
 		assert.throws(() => chooseDistTag(version, published), /older line/);
 	}

@@ -66,8 +66,10 @@ Only a release to `latest` moves the docs site, so the live docs match what
 
 The workflow refuses a version older than a released stable one, such as
 `0.1.5` after `0.2.0`, or `0.1.0-rc.4` after `0.1.0`: it would take
-`latest` and move the docs site back to that line. Releasing an older line
-needs a dist-tag of its own, which isn't built yet.
+`latest` and move the docs site back to that line. It also refuses a
+prerelease older than another one, such as `0.1.1-rc.0` after
+`0.2.0-rc.1`, which would move `next` back. Releasing an older line needs a
+dist-tag of its own, which isn't built yet.
 
 The workflow rejects a different branch, invalid or mismatched versions, missing
 release notes, an existing npm version, and an existing Git tag. The published
