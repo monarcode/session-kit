@@ -166,6 +166,15 @@ developers, not for us. Every comment ships: keep it short, plain and true.
   NodeNext and Bundler resolution. Use `// @ts-expect-error` with a reason.
 - Type tests also run with `exactOptionalPropertyTypes` off, as most apps
   have it.
+- `tests/api.test.ts` compares the published declarations, without
+  comments, with `tests/public-api.snapshot`: the subpaths, what they
+  export, and every declaration and import their types reach. A JSDoc edit
+  leaves it alone, and so does a change to internal declarations. When the
+  API changes on purpose, run `pnpm run api:update` and check its diff: in
+  0.1.x it may only add (rule 9). A public declaration that moves to another
+  file shows as removed and added. CI skips it on the oldest peers
+  (`SESSION_KIT_API_SNAPSHOT=off`), since some declarations are inferred
+  from a peer's types.
 - The site's pages live in `site/content/docs/(latest)/`. A `ts` or `tsx`
   block with `title="path"` is an example, and each page's examples are
   type-checked as one small app by `scripts/check-docs.mjs`, together with

@@ -83,7 +83,11 @@ jobs:
                 expo-secure-store@14.2.0 react-native@0.79.0 effect@4.1.0 \
                 @monarcode/effetch@0.1.0
 
+         # The API snapshot holds for the lockfile's peers, whose types some
+         # declarations are inferred from.
          - name: Build and test
+           env:
+              SESSION_KIT_API_SNAPSHOT: "off"
            run: pnpm run build && pnpm test && pnpm run test:types
 
    examples:

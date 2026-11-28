@@ -36,6 +36,11 @@ example:
 storage that settles every operation late, removals last, to catch ordering
 bugs. `pnpm run build:examples` builds the package and every example app.
 
+The tests also compare the published API with `tests/public-api.snapshot`,
+so a change to an export's types fails them. When the change is intended,
+run `pnpm run api:update`, and check in its diff that it only adds to the
+API: within 0.1.x, nothing may break code written for 0.1.0.
+
 Tests are TypeScript files that Node runs directly. Behavior tests are split
 by area and share the browser mocks in `tests/helpers.ts`. React tests mount
 real React DOM, TanStack Router, and React Router in jsdom, and server tests
