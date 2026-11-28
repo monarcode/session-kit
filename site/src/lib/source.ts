@@ -132,13 +132,15 @@ export const docsLlms = llms(source, {
 
 /**
  * Rewrites what the processed Markdown keeps of the MDX: headings lose their
- * anchor IDs, a page's cards become a list, the Introduction's figure keeps
- * its text diagram without the tags around it, and links to the site's pages
- * get its URL.
+ * anchor IDs, a type table loses the heading and description it repeats, a
+ * page's cards become a list, the Introduction's figure keeps its text
+ * diagram without the tags around it, and links to the site's pages get its
+ * URL.
  */
 function plainMarkdown(text: string) {
-	return text
-		.replace(/^(#+ .*) \[#[\w-]+\]$/gm, "$1")
+	return dropRepeatedTableHeadings(
+		text.replace(/^(#+ .*) \[#[\w-]+\]$/gm, "$1"),
+	)
 		.replace(/^<\/?(?:Cards|HowItWorks)>\n?/gm, "")
 		.replace(/<Card\s([\s\S]*?)\/>/g, (_, attributes: string) => {
 			const value = (name: string) =>
@@ -147,6 +149,47 @@ function plainMarkdown(text: string) {
 			return `- [${value("title")}](${SITE_URL}${value("href")})${description ? `: ${description}` : ""}`;
 		})
 		.replace(/\]\(\/(?!\/)/g, `](${SITE_URL}/`);
+}
+
+/**
+ * A type table's Markdown starts with the type's name as a heading and its
+ * description, which a reference page has just given above it. Drops that
+ * second heading and description, down to the table.
+ */
+function dropRepeatedTableHeadings(text: string) {
+	const lines = text.split("\n");
+	const kept: string[] = [];
+	let heading: string | undefined;
+	let fenced = false;
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index]!;
+		if (line.startsWith("```")) fenced = !fenced;
+		const title = fenced ? undefined : headingTitle(line);
+		if (title !== undefined) {
+			const table = title === heading ? tableBelow(lines, index) : -1;
+			if (table !== -1) {
+				index = table - 1;
+				continue;
+			}
+			heading = title;
+		}
+		kept.push(line);
+	}
+	return kept.join("\n");
+}
+
+const headingTitle = (line: string) => /^#+ (.+)$/.exec(line)?.[1];
+
+/**
+ * The line a heading's type table starts on, or -1. The table must come
+ * before the next heading, so a type without members keeps its text.
+ */
+function tableBelow(lines: string[], heading: number) {
+	for (let index = heading + 1; index < lines.length; index++) {
+		if (lines[index]!.startsWith("| Prop ")) return index;
+		if (headingTitle(lines[index]!) !== undefined) return -1;
+	}
+	return -1;
 }
 
 /**

@@ -127,7 +127,11 @@ test("a stable release goes to latest, and a prerelease to next once a stable on
 		["0.2.0", ["0.1.0"], "latest"],
 		["0.1.0-rc.0", [], "latest"],
 		["0.1.0-rc.4", ["0.1.0-alpha.8", "0.1.0-rc.3"], "latest"],
+		["0.1.0-rc.10", ["0.1.0-rc.9"], "latest"],
 		["0.2.0-rc.0", ["0.1.0-rc.3", "0.1.0"], "next"],
+		["0.2.0-rc.0", ["0.1.0", "0.2.0-beta.3", "0.2.0-alpha.9"], "next"],
+		// A stable release doesn't wait for a newer line's prerelease.
+		["0.1.1", ["0.1.0", "0.2.0-rc.0"], "latest"],
 	] as const) {
 		assert.equal(chooseDistTag(version, published), tag);
 	}
@@ -139,8 +143,16 @@ test("a release older than one already out is refused", () => {
 		["0.1.0-rc.4", ["0.1.0-rc.3", "0.1.0"]],
 		["0.2.0-rc.0", ["0.1.0", "0.2.0"]],
 		["0.1.1-rc.0", ["0.1.0", "0.2.0-rc.1"]],
+		// Prereleases of one version: by stage, then by number.
+		["0.2.0-alpha.9", ["0.1.0", "0.2.0-rc.0"]],
+		["0.1.0-beta.0", ["0.1.0-rc.0"]],
+		["0.1.0-rc.0", ["0.1.0-rc.1"]],
+		["0.1.0-rc.9", ["0.1.0-rc.10"]],
 	] as const) {
-		assert.throws(() => chooseDistTag(version, published), /older line/);
+		assert.throws(
+			() => chooseDistTag(version, published),
+			/isn't newer than/,
+		);
 	}
 });
 

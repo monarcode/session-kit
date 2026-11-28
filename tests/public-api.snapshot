@@ -336,8 +336,8 @@ export type RegisteredSignIn = RegisteredAuth extends {
 export type RegisteredUserInput = RegisteredAuth extends {
     updateUser: (input: infer Input) => Promise<void>;
 } ? Exclude<Input, () => Promise<unknown>> : never;
-declare const Auth_base: Context.ServiceClass<Auth, "@monarcode/session-kit/effect/Auth", import("../core/types.js").AuthClient<unknown, unknown>>;
-export declare class Auth extends Auth_base {
+declare const AuthService: Context.ServiceClass<Auth, "@monarcode/session-kit/effect/Auth", RegisteredAuth>;
+export declare class Auth extends AuthService {
     static readonly layer: (client: AuthLayerClient) => Layer.Layer<Auth>;
     static readonly session: Effect.Effect<RegisteredSession, AuthFailure, Auth>;
     static readonly sessionOption: Effect.Effect<Option.Option<RegisteredSession>, AuthFailure, Auth>;
@@ -402,6 +402,7 @@ export declare function deepLinkHandler(auth: AuthSource, options?: RememberDeep
 // dist/expo/gate.d.ts
 import { type ReactElement, type ReactNode } from "react";
 import { type RetryableSource, type UnavailableProps } from "../react/context.js";
+export type { UnavailableProps };
 export type SessionGateProps = {
     children?: ReactNode | undefined;
     unavailable?: ((props: UnavailableProps) => ReactNode) | undefined;

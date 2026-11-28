@@ -36,6 +36,11 @@ example:
 storage that settles every operation late, removals last, to catch ordering
 bugs. `pnpm run build:examples` builds the package and every example app.
 
+`bash scripts/compat.sh typescript 5.4` and `bash scripts/compat.sh runtime`
+check the packed package as an app installs it, with a TypeScript version
+or the Node.js on your `PATH`. CI runs them with TypeScript 5.4 and 7, and
+on Node.js 20 and 22.
+
 The tests also compare the published API with `tests/public-api.snapshot`,
 so a change to an export's types fails them. When the change is intended,
 run `pnpm run api:update`, and check in its diff that it only adds to the
@@ -66,7 +71,7 @@ also catches MDX syntax errors and type errors in Twoslash blocks, which
 
 The live site shows the release on npm's `latest` tag. Older release lines
 are kept as snapshots in `site/content/docs/<line>/`, made by
-`scripts/snapshot-docs.mjs`. [RELEASING.md](./RELEASING.md) covers both.
+`scripts/snapshot-docs.mjs`.
 
 ## Try a local build
 

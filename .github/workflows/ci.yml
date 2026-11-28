@@ -125,6 +125,59 @@ jobs:
               EXPO_OFFLINE: 1
               EXPO_NO_TELEMETRY: 1
 
+   # The packed package as an app installs it, outside the workspace: its
+   # types under the oldest and newest TypeScript, and a sign-in on the
+   # Node.js versions the other jobs don't run (scripts/compat.sh).
+   compatibility:
+      name: ${{ matrix.name }}
+      runs-on: ubuntu-latest
+      timeout-minutes: 10
+      strategy:
+         fail-fast: false
+         matrix:
+            include:
+               - name: typescript 5.4 (oldest supported)
+                 mode: typescript
+                 target: "5.4"
+               - name: typescript 7
+                 mode: typescript
+                 target: "7"
+               - name: node.js 20
+                 mode: runtime
+                 node: 20
+               - name: node.js 22
+                 mode: runtime
+                 node: 22
+      steps:
+         - name: Check out repository
+           uses: actions/checkout@v7
+
+         - name: Set up pnpm
+           uses: pnpm/action-setup@v6
+           with:
+              version: 10.12.1
+
+         - name: Set up Node.js
+           uses: actions/setup-node@v7
+           with:
+              node-version: 24
+              cache: pnpm
+
+         - name: Install dependencies
+           run: pnpm install --frozen-lockfile
+
+         - name: Build the package
+           run: pnpm run build
+
+         - name: Set up Node.js ${{ matrix.node }}
+           if: matrix.node
+           uses: actions/setup-node@v7
+           with:
+              node-version: ${{ matrix.node }}
+
+         - name: Check the installed package
+           run: bash scripts/compat.sh ${{ matrix.mode }} ${{ matrix.target }}
+
    site:
       runs-on: ubuntu-latest
       timeout-minutes: 10

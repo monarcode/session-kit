@@ -516,6 +516,18 @@ const effectProvided: Effect.Effect<string, AuthFailure> = Effect.provide(
 	effectEmail,
 	Auth.layer(auth),
 );
+// The service itself is the registered client too, through `yield* Auth`
+// and `Auth.use`.
+const effectClientEmail = Effect.gen(function* () {
+	const client = yield* Auth;
+	const session = yield* Effect.promise(() => client.getSession());
+	return session?.user.email;
+});
+const effectClientEmailType: Effect.Effect<string | undefined, never, Auth> =
+	effectClientEmail;
+const effectUsedName: Effect.Effect<string, never, Auth> = Auth.useSync(
+	(client) => client.state.get().status,
+);
 Auth.signIn({ accessToken: "a", user: { id: "1", email: "a@example.com" } });
 // @ts-expect-error signIn takes the registered client's user input.
 Auth.signIn({ accessToken: "a", user: { id: 1 } });

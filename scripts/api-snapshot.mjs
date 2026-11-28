@@ -27,11 +27,15 @@ function entryDeclarations() {
 	const { exports } = JSON.parse(
 		readFileSync(join(root, "package.json"), "utf8"),
 	);
-	return Object.entries(exports).flatMap(([subpath, target]) =>
-		typeof target === "object" && target.types
-			? [{ subpath, file: join(root, target.types) }]
-			: [],
-	);
+	return Object.entries(exports).flatMap(([subpath, target]) => {
+		if (subpath === "./package.json") return [];
+		// A subpath skipped here would leave its API out of the snapshot.
+		if (typeof target?.types !== "string")
+			throw new Error(
+				`package.json's "${subpath}" export has no top-level types. Teach scripts/api-snapshot.mjs this form, so the snapshot covers it.`,
+			);
+		return [{ subpath, file: join(root, target.types) }];
+	});
 }
 
 /** The declaration file a relative specifier names, or `undefined`. */
@@ -84,6 +88,8 @@ function parse(file) {
 	};
 	const declarations = new Map();
 	const exported = new Map();
+	// The `export { … }` statement that exports each name it lists.
+	const exportLists = new Map();
 	const imports = new Map();
 	const reexports = [];
 	const augmentations = [];
@@ -126,7 +132,11 @@ function parse(file) {
 				);
 				if (statement.moduleSpecifier)
 					reexports.push({ statement, from, external, names });
-				else for (const [name, local] of names) exported.set(name, local);
+				else
+					for (const [name, local] of names) {
+						exported.set(name, local);
+						exportLists.set(name, statement);
+					}
 			}
 		} else if (
 			ts.isModuleDeclaration(statement) &&
@@ -148,7 +158,15 @@ function parse(file) {
 			}
 		}
 	}
-	return { source, declarations, exported, imports, reexports, augmentations };
+	return {
+		source,
+		declarations,
+		exported,
+		exportLists,
+		imports,
+		reexports,
+		augmentations,
+	};
 }
 
 /** Builds the snapshot's text from `dist`, which must be built first. */
@@ -179,7 +197,12 @@ export function apiSnapshot() {
 	const keepExport = (file, name) => {
 		const parsed = load(file);
 		const local = parsed.exported.get(name);
-		if (local) return keepLocal(file, local);
+		if (local) {
+			// It holds the exported name, which can differ from the local one.
+			const list = parsed.exportLists.get(name);
+			if (list) keep(file, list);
+			return keepLocal(file, local);
+		}
 		for (const { statement, from, external, names } of parsed.reexports) {
 			const original = names?.get(name);
 			if (!original && (names || external || !exportedNames(from).has(name)))

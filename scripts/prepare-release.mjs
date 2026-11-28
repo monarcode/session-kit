@@ -51,11 +51,28 @@ export function prepareRelease(manifest, changelog, version) {
 	};
 }
 
-/** Whether version `a`'s major, minor and patch are higher than `b`'s. */
+const stages = ["alpha", "beta", "rc"];
+
+/**
+ * A version's parts in npm's order: major, minor and patch, then the stage,
+ * where a stable version comes after its prereleases, then the prerelease
+ * number.
+ */
+function precedence(version) {
+	const [base, prerelease] = version.split("-");
+	const [stage, number] = prerelease?.split(".") ?? [];
+	return [
+		...base.split(".").map(Number),
+		stage === undefined ? stages.length : stages.indexOf(stage),
+		Number(number ?? 0),
+	];
+}
+
+/** Whether version `a` comes after `b` on npm. */
 function isAfter(a, b) {
-	const [x, y] = [a, b].map((v) => v.split("-")[0].split(".").map(Number));
-	for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
-	return false;
+	const [x, y] = [a, b].map(precedence);
+	const index = x.findIndex((part, i) => part !== y[i]);
+	return index !== -1 && x[index] > y[index];
 }
 
 /**
@@ -68,16 +85,12 @@ export function chooseDistTag(version, published) {
 	// A release older than a stable one would take `latest` and move the docs
 	// back to its line, and a prerelease older than another one would move
 	// `next` back. That needs a dist-tag of its own, not built yet.
-	const newer = stable.test(version)
-		? stables.find((existing) => !isAfter(version, existing))
-		: published.find((existing) =>
-				stable.test(existing)
-					? !isAfter(version, existing)
-					: isAfter(existing, version),
-			);
+	const newer = (stable.test(version) ? stables : published).find(
+		(existing) => !isAfter(version, existing),
+	);
 	if (newer)
 		throw new Error(
-			`Version ${version} isn't newer than ${newer}, which is released. The workflow can't release an older line yet.`,
+			`Version ${version} isn't newer than ${newer}, which is released. The workflow releases only newer versions.`,
 		);
 	if (stable.test(version)) return "latest";
 	return stables.length > 0 ? "next" : "latest";

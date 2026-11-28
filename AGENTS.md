@@ -17,7 +17,7 @@ Consumers import from the root and from subpaths:
   decisions ("Decisions made", "Open decisions"). Read it before any work,
   and add each new decision there.
 - `.stash/` also holds API drafts for work in progress (for example
-  `alpha6-lock-api.md`).
+  `alpha6-lock-api.md`), and `releasing.md`, how a release is published.
 - `.stash/` is gitignored and lives on the maintainer's machine. Never commit
   it, and never link to it from the README, the docs or the code. If it's
   missing, ask for it.
