@@ -2,18 +2,20 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+const number = "(?:0|[1-9][0-9]*)";
+const release = new RegExp(
+	`^${number}\\.${number}\\.${number}(?:-(?:alpha|beta|rc)\\.${number})?$`,
+);
+const stable = new RegExp(`^${number}\\.${number}\\.${number}$`);
+
 export function prepareRelease(manifest, changelog, version) {
-	const number = "(?:0|[1-9][0-9]*)";
-	const prerelease = new RegExp(
-		`^${number}\\.${number}\\.${number}-(?:alpha|rc)\\.${number}$`,
-	);
 	if (
 		typeof version !== "string" ||
 		version.trim() !== version ||
-		!prerelease.test(version)
+		!release.test(version)
 	) {
 		throw new Error(
-			"Use a prerelease version such as 0.1.0-rc.0, without a v prefix.",
+			"Use a version such as 0.1.0, 0.1.0-rc.0 or 0.1.0-alpha.3, without a v prefix.",
 		);
 	}
 	if (manifest.version !== version)
@@ -41,16 +43,72 @@ export function prepareRelease(manifest, changelog, version) {
 		.slice(section.index + section[0].length, next?.index)
 		.trim();
 	if (!notes) throw new Error("Release notes must not be empty.");
-	return { version, tag: `v${version}`, notes };
+	return {
+		version,
+		tag: `v${version}`,
+		prerelease: !stable.test(version),
+		notes,
+	};
+}
+
+/** Whether version `a`'s major, minor and patch are higher than `b`'s. */
+function isAfter(a, b) {
+	const [x, y] = [a, b].map((v) => v.split("-")[0].split(".").map(Number));
+	for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+	return false;
+}
+
+/**
+ * The npm dist-tag a release goes to. A stable version goes to `latest`. A
+ * prerelease does too until a stable version exists, then it goes to `next`,
+ * so `npm install` keeps getting the stable one.
+ */
+export function chooseDistTag(version, published) {
+	const stables = published.filter((existing) => stable.test(existing));
+	// A release older than a stable one would take `latest` and move the docs
+	// back to its line. That needs a dist-tag of its own, not built yet.
+	const newer = stables.find((existing) => !isAfter(version, existing));
+	if (newer)
+		throw new Error(
+			`Version ${version} isn't newer than ${newer}, which is released. The workflow can't release an older line yet.`,
+		);
+	if (stable.test(version)) return "latest";
+	return stables.length > 0 ? "next" : "latest";
 }
 
 export async function checkRegistry(version, request = fetch) {
 	const response = await request(
-		`https://registry.npmjs.org/@monarcode%2Fsession-kit/${version}`,
+		"https://registry.npmjs.org/@monarcode%2Fsession-kit",
 	);
-	if (response.status === 404) return;
-	if (response.ok) throw new Error(`Version ${version} is already published.`);
-	throw new Error(`npm registry check failed with HTTP ${response.status}.`);
+	if (!response.ok)
+		throw new Error(
+			`npm registry check failed with HTTP ${response.status}.`,
+		);
+	const { versions } = await response.json();
+	// The dist-tag depends on what's published, so an answer without the
+	// versions mustn't pass for a package with none.
+	if (typeof versions !== "object" || versions === null)
+		throw new Error("npm registry check found no list of versions.");
+	const published = Object.keys(versions);
+	if (published.includes(version))
+		throw new Error(`Version ${version} is already published.`);
+	return { distTag: chooseDistTag(version, published) };
+}
+
+/**
+ * Writes the release notes, and `release.json`, which the workflow reads the
+ * dist-tag and the prerelease flag from.
+ */
+export async function writeRelease(directory, prepared, registry = {}) {
+	await mkdir(directory, { recursive: true });
+	await writeFile(
+		resolve(directory, "release-notes.md"),
+		`${prepared.notes}\n`,
+	);
+	await writeFile(
+		resolve(directory, "release.json"),
+		`${JSON.stringify({ ...prepared, ...registry }, null, 2)}\n`,
+	);
 }
 
 // Runs only as a script (the Release workflow), so tests can import the
@@ -67,15 +125,7 @@ if (
 	}
 	const manifest = JSON.parse(await readFile("package.json", "utf8"));
 	const changelog = await readFile("CHANGELOG.md", "utf8");
-	const release = prepareRelease(manifest, changelog, version);
-	if (registryFlag) await checkRegistry(release.version);
-	await mkdir(directory, { recursive: true });
-	await writeFile(
-		resolve(directory, "release-notes.md"),
-		`${release.notes}\n`,
-	);
-	await writeFile(
-		resolve(directory, "release.json"),
-		`${JSON.stringify(release, null, 2)}\n`,
-	);
+	const prepared = prepareRelease(manifest, changelog, version);
+	const registry = registryFlag ? await checkRegistry(prepared.version) : {};
+	await writeRelease(directory, prepared, registry);
 }

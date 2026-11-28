@@ -6,6 +6,9 @@
 
 - The documentation site moved to https://session-kit.monarcode.dev. The old
   address, https://session-kit.pages.dev, still serves it.
+- Stable versions are published to npm's `latest` tag. Once 0.1.0 is out,
+  prereleases are published to `next`, so `npm install @monarcode/session-kit`
+  keeps getting the stable version.
 
 ### Docs
 
