@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 0.1.0
 
 The first stable release. From here, an update within 0.1.x doesn't break
