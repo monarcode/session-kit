@@ -1,15 +1,20 @@
 ---
-title: Users from the access token
-description: Read the user from a JWT access token's claims, instead of from your backend's sign-in response.
+title: Users from tokens
+description: Read the user from a token's claims, your backend's access token or an OpenID Connect ID token, instead of from a sign-in response.
 ---
 
-Some backends answer a sign-in with tokens only, and put the user in the
-access token: a JWT whose claims hold the user's ID, email and roles. Then
-there's no user object to pass to `signIn`, and the user can change on every
-refresh. `fromAccessToken` reads the user from the token's claims instead.
+Sometimes there's no user object to pass to `signIn`, because the user is in
+a token:
 
-This page shows how to set it up, what changes for the client, and how to
-verify the token on a server.
+- **Your backend's access token.** Some backends answer a sign-in with tokens
+  only, and put the user in the access token: a JWT whose claims hold the
+  user's ID, email and roles. `fromAccessToken` reads the user from it.
+- **An OpenID Connect ID token.** An app that signs in with a provider such
+  as Auth0, Cognito, Keycloak or Entra ID gets an ID token beside the access
+  token, and the user is in that. `fromIdToken` reads the user from it.
+
+This page shows how to set up each one, what changes for the client, how to
+sign out at the provider, and how to verify the token on a server.
 
 ## Read the user from the token
 
@@ -45,20 +50,77 @@ export const signInWithTokens = (tokens: {
 `signIn` takes tokens only, and your refresh callback returns tokens only.
 Without the second argument, the claims are the user.
 
+## Read the user from the ID token
+
+With an OpenID Connect provider, pass `fromIdToken` as the `user` option. It
+takes the same arguments as `fromAccessToken`, and `signIn` takes the ID
+token as `idToken`, beside the access token:
+
+```ts title="src/oidc-auth.ts"
+import { createAuth, fromIdToken, webStorage } from "@monarcode/session-kit";
+import { z } from "zod";
+
+const claimsSchema = z.object({
+  sub: z.string(),
+  email: z.string(),
+  name: z.string(),
+});
+
+export const oidcAuth = createAuth({
+  name: "my-oidc-app",
+  user: fromIdToken(claimsSchema, (claims) => ({
+    id: claims.sub,
+    email: claims.email,
+    name: claims.name,
+  })),
+  storage: webStorage(),
+});
+
+// The token response your provider's callback gives, such as through a PKCE
+// library.
+export const signInWithProvider = (tokens: {
+  access_token: string;
+  id_token: string;
+  refresh_token: string;
+  expires_in: number;
+}) =>
+  oidcAuth.signIn({
+    accessToken: tokens.access_token,
+    idToken: tokens.id_token,
+    refreshToken: tokens.refresh_token,
+    expiresIn: tokens.expires_in,
+  });
+```
+
+The access token is still what `authFetch` sends to your API, and the
+session lasts as long as it does. The ID token's own expiry doesn't end the
+session, as long as a `decode` that verifies it
+[accepts an expired one](#verify-the-token-on-a-server). Return `idToken`
+from your refresh callback when the provider sends
+a new one. A refresh may leave it out, as OpenID Connect allows, and then the
+last ID token and its user are kept.
+
+Any client can keep an ID token, whatever its `user` option, so an app that
+validates a user object can still pass `idToken` to `signIn` for the
+provider's sign-out.
+
 ## What changes
 
-Reading the user from the token changes a few things:
+Reading the user from a token changes a few things:
 
 - **The user is read from every token:** on sign-in, on each refresh, from
   tokens another tab saved, and on every load. Only the tokens are saved, so
   the user is read again each time the session is restored.
+- **`signIn` needs the token.** With `fromIdToken`, tokens without an
+  `idToken` fail with `USER_VALIDATION_FAILED`.
 - **No `updateUser`.** The token is the only source of the user, so call
   `auth.refresh()` to pick up a change.
 - **Locking isn't available.** A locked session shows its user without
   opening its tokens, so [locking](/docs/client/locking) needs a user schema.
   `createAuth` throws `INVALID_OPTIONS` when you pass both.
-- **For backends you control.** OAuth providers can change their access token
-  format without notice.
+- **`fromAccessToken` is for backends you control.** OAuth providers can
+  change their access token format without notice, which is why an
+  OpenID Connect app reads the ID token instead.
 
 ## Keep the mapping stable
 
@@ -67,8 +129,9 @@ for the same claims:
 
 - **Keep it pure and synchronous.** Don't fetch or read the clock in it.
 - **Leave out claims that change on every refresh,** such as `exp`, `iat` or
-  `jti`. Then the user stays the same object across refreshes, and
-  components that compare users don't re-render.
+  `jti`, and an ID token's `auth_time`, `nonce` or `at_hash`. Then the user
+  stays the same object across refreshes, and components that compare users
+  don't re-render.
 
 ## When the token can't be read
 
@@ -83,6 +146,34 @@ came from:
 | Another tab                | The user is signed out, and `state.error` shows the error.                               |
 | A refresh                  | The refresh fails with that error, and the session is kept, as after any failed refresh. |
 
+## Sign out at the provider
+
+`signOut` ends the session in your app. To end it at the provider too, send
+the browser to the provider's sign-out page with the ID token as
+`id_token_hint`. Read the token from `credentials.get()` before signing out,
+while the session still has it:
+
+```ts title="src/oidc-sign-out.ts"
+import { oidcAuth } from "./oidc-auth.js";
+
+// Your provider's end_session_endpoint, from its discovery document.
+const endSession = "https://auth.example.com/oidc/logout";
+
+export async function signOutAtProvider() {
+  // Without credentials, such as offline, sign out here all the same.
+  const credentials = await oidcAuth.credentials.get().catch(() => null);
+  await oidcAuth.signOut();
+  const url = new URL(endSession);
+  if (credentials?.idToken) {
+    url.searchParams.set("id_token_hint", credentials.idToken);
+  }
+  url.searchParams.set("post_logout_redirect_uri", window.location.origin);
+  window.location.assign(url);
+}
+```
+
+Don't send the ID token to your API: the access token is for that.
+
 ## Verify the token on a server
 
 By default, the claims are read without checking the token's signature. That
@@ -95,7 +186,8 @@ function as the third argument:
 import { fromAccessToken } from "@monarcode/session-kit";
 import { z } from "zod";
 
-// Your own check, with your JWT library: it throws for a bad signature.
+// Your own check, with your JWT library: it throws for a bad signature, but
+// accepts an expired token.
 declare function verifyJwt(accessToken: string): Promise<unknown>;
 
 export const verifiedUser = fromAccessToken(
@@ -107,7 +199,19 @@ export const verifiedUser = fromAccessToken(
 
 `decode` returns the claims, and the schema checks them as before. It may
 return a promise, as `verifyJwt` does. In a browser, that stops a saved
-session from showing before the first render.
+session from showing before the first render. `fromIdToken` takes `decode`
+the same way: check the signature with your provider's keys, and the
+issuer and audience.
+
+`decode` also runs each time a saved session is restored, before any
+refresh. Don't let it reject an expired token: check the signature, the
+issuer and the audience, and leave the expiry to the client. A `decode` that
+rejects expired tokens signs the user out when a token expires, instead of
+refreshing.
+
+With server sessions, the ID token is kept in the session cookie with the
+other tokens, and never sent to the browser. ID tokens are often 1 to 2 KB,
+and a session too large for its cookies fails with `PERSISTENCE_FAILED`.
 
 The
 [`tanstack-start-spa`](https://github.com/monarcode/session-kit/tree/main/examples/tanstack-start-spa)
@@ -121,5 +225,6 @@ examples read their user from the access token.
   with the tokens.
 - [Refresh](/docs/configuration/refresh): return tokens from your refresh
   callback, and handle a failed refresh.
-- [`fromAccessToken` reference](/docs/reference/core#fromaccesstoken): its
+- [`fromAccessToken`](/docs/reference/core#fromaccesstoken) and
+  [`fromIdToken`](/docs/reference/core#fromidtoken) in the reference: their
   arguments and options.

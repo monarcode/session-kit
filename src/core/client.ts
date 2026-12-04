@@ -24,7 +24,12 @@ import {
 import { countMounts, inBackground, stateView } from "./store.js";
 import { abortWith, runTask } from "./task.js";
 import { setLongTimeout, proactiveRefreshDelay } from "./timers.js";
-import { receiveTokens, tokensOf, type SessionTokens } from "./tokens.js";
+import {
+	receiveTokens,
+	tokensOf,
+	withLastIdToken,
+	type SessionTokens,
+} from "./tokens.js";
 import type {
 	AuthClient,
 	AuthLocking,
@@ -115,7 +120,11 @@ function rejectsSaved(error: AuthError) {
 }
 
 function sameSaved(a: StoredSession, b: StoredSession) {
-	return a.accessToken === b.accessToken && sameUser(a.user, b.user);
+	return (
+		a.accessToken === b.accessToken &&
+		a.idToken === b.idToken &&
+		sameUser(a.user, b.user)
+	);
 }
 
 function toSession<U>(session: InternalSession<U> | null): Session<U> | null {
@@ -133,6 +142,7 @@ function toCredentials<U>(
 			sessionId: session.id,
 			accessToken: session.accessToken,
 			expiresAt: session.expiresAt,
+			...(session.idToken !== undefined && { idToken: session.idToken }),
 		})
 	);
 }
@@ -197,7 +207,7 @@ export function createAuth<Src extends UserSource>(
 	if (locking && !users.saved) {
 		throw new AuthError(
 			"INVALID_OPTIONS",
-			"locking needs a user schema: a user read from the access token can't be shown while its tokens are locked",
+			"locking needs a user schema: a user read from a token can't be shown while its tokens are locked",
 		);
 	}
 	const debug = createDebugger(options.name, options.debug);
@@ -499,7 +509,7 @@ export function createAuth<Src extends UserSource>(
 	async function commit(next: InternalSession<U>) {
 		adopt(next);
 		try {
-			// A user read from the access token isn't saved. Restoring reads it.
+			// A user read from a token isn't saved. Restoring reads it.
 			await persistence.write(
 				users.saved ? next : { ...next, user: undefined },
 			);
@@ -600,21 +610,21 @@ export function createAuth<Src extends UserSource>(
 			debug.log("sync", "another tab signed in", { sessionId: stored.id });
 			return reload();
 		}
-		const userUnchanged = users.unchanged(stored, session);
+		// What to apply; `stored` stays as read, to compare with later reads.
+		const saved = withLastIdToken(stored, session);
+		const userUnchanged = users.unchanged(saved, session);
 		const tokensUnchanged =
-			stored.accessToken === session.accessToken &&
-			stored.refreshToken === session.refreshToken &&
-			stored.expiresAt === session.expiresAt;
+			saved.accessToken === session.accessToken &&
+			saved.refreshToken === session.refreshToken &&
+			saved.expiresAt === session.expiresAt &&
+			saved.idToken === session.idToken;
 		if (userUnchanged && tokensUnchanged) return;
 		const previousUser = session.user;
 		let user = previousUser;
 		if (!userUnchanged) {
 			const expected = epoch;
 			try {
-				user = await runTask(
-					() => users.restore(stored),
-					controller.signal,
-				);
+				user = await runTask(() => users.restore(saved), controller.signal);
 			} catch (cause) {
 				if (epoch !== expected) return;
 				const error = toAuthError(
@@ -666,7 +676,7 @@ export function createAuth<Src extends UserSource>(
 				: "applied another tab's new tokens",
 			{ sessionId: stored.id },
 		);
-		install({ ...tokensOf(stored), id: stored.id, user });
+		install({ ...tokensOf(saved), id: saved.id, user });
 	}
 
 	/**
@@ -833,11 +843,7 @@ export function createAuth<Src extends UserSource>(
 				);
 			}
 			const user = await runTask(
-				() =>
-					users.receive(
-						tokens.accessToken,
-						(input as { user?: unknown }).user,
-					),
+				() => users.receive(tokens, (input as { user?: unknown }).user),
 				signal,
 			);
 			if (intent !== signInIntent) throw sessionChanged();
@@ -984,7 +990,7 @@ export function createAuth<Src extends UserSource>(
 					typeof input === "function"
 						? await (input as () => Promise<I>)()
 						: input;
-				return users.receive(current.accessToken, value);
+				return users.receive(current, value);
 			}, controller.signal);
 		} catch (cause) {
 			throw toAuthError(
@@ -1429,7 +1435,7 @@ export function createAuth<Src extends UserSource>(
 			},
 		},
 	};
-	// A user read from the access token changes only with the token.
+	// A user read from a token changes only with the token.
 	const result = (
 		users.saved ? { ...client, updateUser } : client
 	) as AuthClient<U, I>;

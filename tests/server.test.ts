@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { AuthError, fromAccessToken } from "@monarcode/session-kit";
+import {
+	AuthError,
+	fromAccessToken,
+	fromIdToken,
+} from "@monarcode/session-kit";
 import {
 	createServerAuth,
 	sessionHandler,
@@ -542,6 +546,36 @@ test("with fromAccessToken, the user is read from the token and there is no upda
 	assert.deepEqual(session.user, { id: "alice" });
 	assert.equal("updateUser" in app, false);
 	assert.deepEqual(await app.getSession(tab.request(false)), session);
+});
+
+test("with fromIdToken, the cookie keeps the ID token, and clientCredentials don't send it", async () => {
+	const app = createServerAuth({
+		name: "test",
+		user: fromIdToken(z.object({ sub: z.string() }), (claims) => ({
+			id: claims.sub,
+		})),
+		secret: SECRET,
+		clientCredentials: true,
+	});
+	const tab = browser();
+	const idToken = jwt({ sub: "alice" });
+	const session = await app.signIn(tab.request(), {
+		accessToken: "opaque-access",
+		idToken,
+	});
+	assert.deepEqual(session.user, { id: "alice" });
+	assert.deepEqual(await app.getSession(tab.request(false)), session);
+	assert.equal((await app.credentials.get(tab.request()))?.idToken, idToken);
+	assert.equal(
+		(await app.credentials.get(tab.request(false)))?.idToken,
+		idToken,
+	);
+	const sent = await app.clientCredentials.get(tab.request());
+	assert.deepEqual(Object.keys(sent!), [
+		"sessionId",
+		"accessToken",
+		"expiresIn",
+	]);
 });
 
 test("calls in one request share what it read and wrote", async () => {

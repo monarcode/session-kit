@@ -155,11 +155,21 @@ export type AccessTokenUser<C, U> = {
     readonly map: (claims: C) => U;
     readonly decode: (accessToken: string) => unknown;
 };
-export type UserSource = StandardSchemaV1 | AccessTokenUser<any, any>;
+export type IdTokenUser<C, U> = {
+    readonly kind: "idToken";
+    readonly claims: StandardSchemaV1<unknown, C>;
+    readonly map: (claims: C) => U;
+    readonly decode: (idToken: string) => unknown;
+};
+export type UserSource = StandardSchemaV1 | AccessTokenUser<any, any> | IdTokenUser<any, any>;
 export type FromAccessTokenOptions = {
     decode?: ((accessToken: string) => unknown) | undefined;
 };
 export declare function fromAccessToken<S extends StandardSchemaV1, U = StandardSchemaV1.InferOutput<S>>(claims: S, map?: (claims: StandardSchemaV1.InferOutput<S>) => U, options?: FromAccessTokenOptions): AccessTokenUser<StandardSchemaV1.InferOutput<S>, U>;
+export type FromIdTokenOptions = {
+    decode?: ((idToken: string) => unknown) | undefined;
+};
+export declare function fromIdToken<S extends StandardSchemaV1, U = StandardSchemaV1.InferOutput<S>>(claims: S, map?: (claims: StandardSchemaV1.InferOutput<S>) => U, options?: FromIdTokenOptions): IdTokenUser<StandardSchemaV1.InferOutput<S>, U>;
 
 // dist/core/storage.d.ts
 type MaybePromise<T> = T | Promise<T>;
@@ -183,15 +193,16 @@ export declare function memoryStorage(): AuthStorage;
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { AuthDebug } from "./debug.js";
 import type { AuthError } from "./errors.js";
-import type { AccessTokenUser, UserSource } from "./sources.js";
+import type { AccessTokenUser, IdTokenUser, UserSource } from "./sources.js";
 import type { AuthStorage } from "./storage.js";
-export type User<Src extends UserSource> = Src extends AccessTokenUser<any, infer U> ? U : Src extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<Src> : never;
-export type UserInput<Src extends UserSource> = Src extends AccessTokenUser<any, any> ? never : Src extends StandardSchemaV1 ? StandardSchemaV1.InferInput<Src> : never;
+export type User<Src extends UserSource> = Src extends AccessTokenUser<any, infer U> ? U : Src extends IdTokenUser<any, infer U> ? U : Src extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<Src> : never;
+export type UserInput<Src extends UserSource> = Src extends AccessTokenUser<any, any> | IdTokenUser<any, any> ? never : Src extends StandardSchemaV1 ? StandardSchemaV1.InferInput<Src> : never;
 export type Tokens = {
     accessToken: string;
     refreshToken?: string | undefined;
     expiresIn?: number | undefined;
     expiresAt?: number | undefined;
+    idToken?: string | undefined;
 };
 export type SignInInput<I> = [
     I
@@ -228,6 +239,7 @@ export type Credentials = Readonly<{
     sessionId: string;
     accessToken: string;
     expiresAt?: number | undefined;
+    idToken?: string | undefined;
 }>;
 export type AuthStatus = "initializing" | "authenticated" | "refreshing" | "locked" | "unauthenticated" | "unavailable";
 type StateFields = {
@@ -292,7 +304,7 @@ export type AuthOptions<Src extends UserSource> = {
     revoke?: RevokeFn | undefined;
     maxAge?: number | undefined;
     debug?: AuthDebug | undefined;
-    locking?: (Src extends AccessTokenUser<any, any> ? never : true | AuthLocking) | undefined;
+    locking?: (Src extends AccessTokenUser<any, any> | IdTokenUser<any, any> ? never : true | AuthLocking) | undefined;
 };
 
 // dist/effect/auth.d.ts
@@ -445,7 +457,7 @@ export { AuthError } from "./core/errors.js";
 export { createMirrorAuth } from "./core/mirror.js";
 export { loginHref, safeReturnTo } from "./core/return-to.js";
 export { isSignedIn } from "./core/signed-in.js";
-export { fromAccessToken } from "./core/sources.js";
+export { fromAccessToken, fromIdToken } from "./core/sources.js";
 export { memoryStorage, webStorage } from "./core/storage.js";
 export type { AuthDebug, AuthDebugEvent, AuthDebugOptions, AuthDebugType, } from "./core/debug.js";
 export type { AuthErrorCode, AuthErrorOptions } from "./core/errors.js";
@@ -453,7 +465,7 @@ export type { SessionOf, UserOf } from "./core/infer.js";
 export type { ClientCredentials, MirrorAuth, MirrorAuthOptions, MirrorCredentials, } from "./core/mirror.js";
 export type { Register, RegisteredAuth } from "./core/register.js";
 export type { SafeReturnToOptions } from "./core/return-to.js";
-export type { AccessTokenUser, FromAccessTokenOptions, UserSource, } from "./core/sources.js";
+export type { AccessTokenUser, FromAccessTokenOptions, FromIdTokenOptions, IdTokenUser, UserSource, } from "./core/sources.js";
 export type { AuthStorage, WebStorageOptions } from "./core/storage.js";
 export type { AuthClient, AuthLocking, AuthOptions, AuthState, AuthStatus, Credentials, RefreshFn, RefreshResult, RevokeFn, Session, SignInInput, Tokens, User, UserInput, } from "./core/types.js";
 

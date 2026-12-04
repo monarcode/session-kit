@@ -13,8 +13,9 @@ saved session can be restored, and how to change it without signing anyone
 out.
 
 Any [Standard Schema](https://standardschema.dev) library works, such as Zod,
-Valibot or ArkType. If your backend puts the user in the access token
-instead, see [Users from the access token](/docs/client/users-from-tokens).
+Valibot or ArkType. If the user is in a token instead, such as your
+backend's access token or an OpenID Connect ID token, see
+[Users from tokens](/docs/client/users-from-tokens).
 
 ## The user's type
 
@@ -91,8 +92,8 @@ and the other saved sessions the client can't use.
 
 ## Next steps
 
-- [Users from the access token](/docs/client/users-from-tokens): read the
-  user from a JWT instead of a schema.
+- [Users from tokens](/docs/client/users-from-tokens): read the user from a
+  JWT instead of a schema.
 - [Updating the user](/docs/client/updating-the-user): change the signed-in
   user's fields after sign-in.
 - [Errors](/docs/configuration/errors): show `USER_VALIDATION_FAILED` and

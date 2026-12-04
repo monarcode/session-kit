@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Added
+
+- **`fromIdToken`, and ID tokens beside the other tokens.** Apps that sign in
+  with an OpenID Connect provider can read the user from its ID token:
+  `user: fromIdToken(claims, map)`, then `signIn({ accessToken, idToken })`.
+  It works like `fromAccessToken`, and takes the same `decode` option to
+  verify the token on a server. Any client can keep an ID token, whatever
+  its `user` option, and `credentials.get()` gives it back, such as for the
+  provider's sign-out. A refresh that returns none keeps the last one, and
+  the session lasts as long as the access token, so a `decode` that
+  verifies the ID token must accept an expired one. A browser client that
+  mirrors a server session never receives it. Saved sessions and session
+  cookies keep their format: 0.1.0 reads them, without the ID token.
+  [Users from tokens](https://session-kit.monarcode.dev/docs/client/users-from-tokens#read-the-user-from-the-id-token)
+  shows the setup and the provider's sign-out.
+
+### Docs
+
+- `fromAccessToken`'s `decode` runs on every restore, before any refresh,
+  so one that verifies the token must accept an expired one. Otherwise the
+  user is signed out when the token expires, instead of refreshed. Its docs
+  and [Users from tokens](https://session-kit.monarcode.dev/docs/client/users-from-tokens#verify-the-token-on-a-server)
+  now say so.
+
 ## 0.1.0
 
 The first stable release. From here, an update within 0.1.x doesn't break

@@ -83,7 +83,7 @@ export type AuthLayerClient = Register extends {
 			| RegisteredAuth
 			// A request's session with the registered user, whatever its
 			// `signIn` takes: `any` accepts every input, `never` the servers
-			// that read the user from the access token.
+			// that read the user from a token.
 			| RequestAuth<UserOf<RegisteredAuth>, any>
 			| RequestAuth<UserOf<RegisteredAuth>, never>
 	: AuthServiceClient;
@@ -141,7 +141,7 @@ export type RegisteredSignIn = RegisteredAuth extends {
 /**
  * What {@link Auth.updateUser} takes: your registered client's user input.
  * It's `never` for a client without `updateUser`, such as one whose user
- * comes from the access token.
+ * comes from a token.
  *
  * @example
  * ```ts
@@ -425,7 +425,7 @@ export class Auth extends AuthService {
 				return yield* Effect.die(
 					new AuthError(
 						"INVALID_OPTIONS",
-						"This client has no updateUser: its user comes from the access token or from the server. Unless it comes from the access token, update it on the server, with updateUser on the request's session",
+						"This client has no updateUser: its user comes from a token or from the server. Unless it comes from a token, update it on the server, with updateUser on the request's session",
 					),
 				);
 			if (!Effect.isEffect(input))

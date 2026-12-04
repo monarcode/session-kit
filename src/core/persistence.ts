@@ -7,7 +7,7 @@ import { tokensOf, validateTokens, type SessionTokens } from "./tokens.js";
 import type { AuthLocking } from "./types.js";
 
 /**
- * A saved session. `user` is absent when the user comes from the access token.
+ * A saved session. `user` is absent when the user comes from a token.
  */
 export type StoredSession = SessionTokens & {
 	id: string;

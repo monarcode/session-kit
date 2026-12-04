@@ -2,7 +2,12 @@ import { AuthError } from "./errors.js";
 import { isRecord } from "./json.js";
 import type { StoredSession } from "./persistence.js";
 import type { UserResolver } from "./sources.js";
-import { receiveTokens, tokensOf, type SessionTokens } from "./tokens.js";
+import {
+	receiveTokens,
+	tokensOf,
+	withLastIdToken,
+	type SessionTokens,
+} from "./tokens.js";
 import type { RefreshFn } from "./types.js";
 
 /** The shortest remaining lifetime worth installing or adopting a token for. */
@@ -41,9 +46,10 @@ export async function obtainTokens<U>(input: {
 		(stored.expiresAt === undefined ||
 			stored.expiresAt >= Date.now() + MIN_TOKEN_LIFETIME_MS)
 	) {
+		const saved = withLastIdToken(stored, current);
 		return {
-			tokens: tokensOf(stored),
-			user: await savedUser(stored),
+			tokens: tokensOf(saved),
+			user: await savedUser(saved),
 			adopted: true,
 		};
 	}
@@ -51,7 +57,13 @@ export async function obtainTokens<U>(input: {
 	const refreshToken = stored?.refreshToken ?? current.refreshToken!;
 	const value = await refresh({ refreshToken, signal });
 	if (value === null) return null;
-	const tokens = receiveTokens(value);
+	const received = receiveTokens(value);
+	// OpenID Connect lets a refresh leave out the ID token: keep the last one.
+	const tokens = {
+		...received,
+		refreshToken: received.refreshToken ?? refreshToken,
+		idToken: received.idToken ?? stored?.idToken ?? current.idToken,
+	};
 	if (
 		tokens.expiresAt !== undefined &&
 		tokens.expiresAt < Date.now() + MIN_TOKEN_LIFETIME_MS
@@ -63,14 +75,14 @@ export async function obtainTokens<U>(input: {
 	}
 	let user: U | undefined;
 	// A user read from the token always follows the new token.
-	if (!users.saved) user = await users.receive(tokens.accessToken, undefined);
+	if (!users.saved)
+		// An unchanged ID token keeps its user without being read again.
+		user = users.unchanged(tokens, current)
+			? current.user
+			: await users.receive(tokens, undefined);
 	else if (isRecord(value) && value.user !== undefined)
-		user = await users.receive(tokens.accessToken, value.user);
+		user = await users.receive(tokens, value.user);
 	// Keep a profile update another tab saved.
 	else if (stored) user = await savedUser(stored);
-	return {
-		tokens: { ...tokens, refreshToken: tokens.refreshToken ?? refreshToken },
-		user,
-		adopted: false,
-	};
+	return { tokens, user, adopted: false };
 }
