@@ -3,7 +3,7 @@ export { AuthError } from "./core/errors.js";
 export { createMirrorAuth } from "./core/mirror.js";
 export { loginHref, safeReturnTo } from "./core/return-to.js";
 export { isSignedIn } from "./core/signed-in.js";
-export { fromAccessToken } from "./core/sources.js";
+export { fromAccessToken, fromIdToken } from "./core/sources.js";
 export { memoryStorage, webStorage } from "./core/storage.js";
 
 export type {
@@ -25,6 +25,8 @@ export type { SafeReturnToOptions } from "./core/return-to.js";
 export type {
 	AccessTokenUser,
 	FromAccessTokenOptions,
+	FromIdTokenOptions,
+	IdTokenUser,
 	UserSource,
 } from "./core/sources.js";
 export type { AuthStorage, WebStorageOptions } from "./core/storage.js";

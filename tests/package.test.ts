@@ -125,7 +125,7 @@ async function assertOnlyImports(pkg: string, allowed: string[]) {
 
 test("the Effect entries never load server code", async () => {
 	const dist = new URL("dist/", packageRoot);
-	for (const directory of ["effect/", "effetch/"])
+	for (const directory of ["effect/", "effetch/", "effect-ui/"])
 		for (const entry of await readdir(new URL(directory, dist))) {
 			if (!entry.endsWith(".js")) continue;
 			const code = await readFile(new URL(directory + entry, dist), "utf8");
@@ -138,7 +138,7 @@ test("the Effect entries never load server code", async () => {
 });
 
 test("only the Effect entries import effect and effetch, optional peers", async () => {
-	await assertOnlyImports("effect", ["effect/", "effetch/"]);
+	await assertOnlyImports("effect", ["effect/", "effetch/", "effect-ui/"]);
 	await assertOnlyImports("@monarcode/effetch", ["effetch/"]);
 });
 

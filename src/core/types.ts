@@ -2,7 +2,7 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 
 import type { AuthDebug } from "./debug.js";
 import type { AuthError } from "./errors.js";
-import type { AccessTokenUser, UserSource } from "./sources.js";
+import type { AccessTokenUser, IdTokenUser, UserSource } from "./sources.js";
 import type { AuthStorage } from "./storage.js";
 
 /**
@@ -26,17 +26,19 @@ import type { AuthStorage } from "./storage.js";
 export type User<Src extends UserSource> =
 	Src extends AccessTokenUser<any, infer U>
 		? U
-		: Src extends StandardSchemaV1
-			? StandardSchemaV1.InferOutput<Src>
-			: never;
+		: Src extends IdTokenUser<any, infer U>
+			? U
+			: Src extends StandardSchemaV1
+				? StandardSchemaV1.InferOutput<Src>
+				: never;
 
 /**
  * The user that `signIn` and `updateUser` accept, inferred from the `user`
  * option. It differs from {@link User} when the schema has defaults or
  * transforms.
  *
- * It's `never` with `fromAccessToken`. The user is then read from the token,
- * so `signIn` takes tokens only.
+ * It's `never` with `fromAccessToken` or `fromIdToken`. The user is then read
+ * from a token, so `signIn` takes tokens only.
  *
  * @example
  * ```ts
@@ -54,12 +56,13 @@ export type User<Src extends UserSource> =
  *
  * @since 0.1.0
  */
-export type UserInput<Src extends UserSource> =
-	Src extends AccessTokenUser<any, any>
-		? never
-		: Src extends StandardSchemaV1
-			? StandardSchemaV1.InferInput<Src>
-			: never;
+export type UserInput<Src extends UserSource> = Src extends
+	| AccessTokenUser<any, any>
+	| IdTokenUser<any, any>
+	? never
+	: Src extends StandardSchemaV1
+		? StandardSchemaV1.InferInput<Src>
+		: never;
 
 /**
  * The tokens your backend issues. Pass them to `signIn`, and return them from
@@ -121,11 +124,19 @@ export type Tokens = {
 	 * clock, so use it only when your backend gives no lifetime.
 	 */
 	expiresAt?: number | undefined;
+	/**
+	 * The OpenID Connect ID token, when your provider gives one. It's kept
+	 * beside the other tokens, and {@link Credentials} gives it back, such as
+	 * for the provider's sign-out. A refresh that returns none keeps the last
+	 * one. With `fromIdToken`, the user is read from it.
+	 */
+	idToken?: string | undefined;
 };
 
 /**
  * What `signIn` takes: the {@link Tokens}, plus the `user` when a schema
- * validates it. With `fromAccessToken` (`I` is `never`), it takes tokens only.
+ * validates it. With `fromAccessToken` or `fromIdToken` (`I` is `never`), it
+ * takes tokens only.
  *
  * @example
  * ```ts
@@ -139,7 +150,7 @@ export type Tokens = {
  * 	user: { id: "1", email: "ada@example.com" },
  * };
  *
- * // With `fromAccessToken`, the user is read from the token.
+ * // With `fromAccessToken` or `fromIdToken`, the user is read from a token.
  * const tokensOnly: SignInInput<never> = { accessToken: "eyJhbGciOi…" };
  * ```
  *
@@ -165,8 +176,8 @@ export type SignInInput<I> = [I] extends [never]
  * is kept, and the failure shows as a `REFRESH_FAILED` error whose `cause` is
  * what you threw. An `AuthError` you throw keeps its own `code`.
  *
- * With `fromAccessToken`, return tokens only. The user is read from the new
- * access token.
+ * With `fromAccessToken` or `fromIdToken`, return tokens only. The user is
+ * read from the new token.
  *
  * @example
  * ```ts
@@ -342,6 +353,13 @@ export type Credentials = Readonly<{
 	 * when the token has no known expiry.
 	 */
 	expiresAt?: number | undefined;
+	/**
+	 * The OpenID Connect ID token that `signIn` or the last refresh gave, such
+	 * as for the `id_token_hint` of your provider's sign-out. Don't send it to
+	 * your API: the access token is for that. A browser client that mirrors a
+	 * server's session never has it.
+	 */
+	idToken?: string | undefined;
 }>;
 
 /**
@@ -603,8 +621,9 @@ type AuthClientBase<U, I> = {
  * refreshes it, and tells your app when it changes.
  *
  * `U` is the user ({@link User}) and `I` is the user `signIn` accepts
- * ({@link UserInput}). With `fromAccessToken`, `I` is `never` and there's no
- * `updateUser`. Write `typeof auth` rather than spelling out both.
+ * ({@link UserInput}). With `fromAccessToken` or `fromIdToken`, `I` is
+ * `never` and there's no `updateUser`. Write `typeof auth` rather than
+ * spelling out both.
  *
  * @example
  * ```ts
@@ -717,12 +736,13 @@ export type AuthOptions<Src extends UserSource> = {
 	 */
 	name: string;
 	/**
-	 * Where the user comes from: a schema, or `fromAccessToken(…)`.
+	 * Where the user comes from: a schema, `fromAccessToken(…)` or
+	 * `fromIdToken(…)`.
 	 *
 	 * A Standard Schema schema, such as Zod's, checks the `user` passed to
 	 * `signIn`. Its output must be a plain JSON object that it accepts again
-	 * unchanged, as a restored session is checked again. `fromAccessToken`
-	 * reads the user from the access token instead.
+	 * unchanged, as a restored session is checked again. `fromAccessToken` and
+	 * `fromIdToken` read the user from a token instead.
 	 */
 	user: Src;
 	/**
@@ -771,10 +791,12 @@ export type AuthOptions<Src extends UserSource> = {
 	 * With rotating refresh tokens, two tabs that refresh the same session can
 	 * sign one of them out.
 	 *
-	 * It needs a user schema, as a user read from the access token can't show
-	 * while the token is locked.
+	 * It needs a user schema, as a user read from a token can't show while the
+	 * token is locked.
 	 */
 	locking?:
-		| (Src extends AccessTokenUser<any, any> ? never : true | AuthLocking)
+		| (Src extends AccessTokenUser<any, any> | IdTokenUser<any, any>
+				? never
+				: true | AuthLocking)
 		| undefined;
 };

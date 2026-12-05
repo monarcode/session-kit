@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.1.1
+
+ID tokens, a subpath for Effect UI apps, and `requestJar` for servers
+without an adapter.
+
+### Added
+
+- **`fromIdToken`, and ID tokens beside the other tokens.** Apps that sign in
+  with an OpenID Connect provider can read the user from its ID token:
+  `user: fromIdToken(claims, map)`, then `signIn({ accessToken, idToken })`.
+  It works like `fromAccessToken`, and takes the same `decode` option to
+  verify the token on a server. Any client can keep an ID token, whatever
+  its `user` option, and `credentials.get()` gives it back, such as for the
+  provider's sign-out. A refresh that returns none keeps the last one, and
+  the session lasts as long as the access token, so a `decode` that
+  verifies the ID token must accept an expired one. A browser client that
+  mirrors a server session never receives it. Saved sessions and session
+  cookies keep their format: 0.1.0 reads them, without the ID token.
+  [Users from tokens](https://session-kit.monarcode.dev/docs/client/users-from-tokens#read-the-user-from-the-id-token)
+  shows the setup and the provider's sign-out.
+- **`@monarcode/session-kit/effect-ui`, for Effect UI apps.**
+  `createAuthOwner({ user })` makes a headless component that shares who is
+  signed in with the components below it, which read it through `reads`. It
+  follows your client in the browser, mounts it while it's on the page, and
+  renders a server's page from the request's session, never its tokens. It
+  needs `effect` 4.2 or newer. The other entry points still work with 4.1.
+  Effect marks Effect UI unstable, so `/effect-ui` joins the versioning
+  exception for Effect's unstable modules.
+  [Use Effect UI](https://session-kit.monarcode.dev/docs/effect/ui) sets up a
+  single-page app and a server-rendered one, and
+  `examples/effect-ui-spa` and `examples/effect-ui-ssr` run them.
+- **`requestJar`, from `@monarcode/session-kit/server`.** It gives a server
+  without an adapter the request's cookie jar, and a `respond` that sets the
+  session cookie on the response. It waits for refreshes still under way,
+  and copies a response whose headers can't change.
+  [Servers without an adapter](https://session-kit.monarcode.dev/docs/server-rendering/server-sessions#servers-without-an-adapter)
+  uses it in place of a hand-written jar.
+
+### Docs
+
+- `fromAccessToken`'s `decode` runs on every restore, before any refresh,
+  so one that verifies the token must accept an expired one. Otherwise the
+  user is signed out when the token expires, instead of refreshed. Its docs
+  and [Users from tokens](https://session-kit.monarcode.dev/docs/client/users-from-tokens#verify-the-token-on-a-server)
+  now say so.
+
 ## 0.1.0
 
 The first stable release. From here, an update within 0.1.x doesn't break

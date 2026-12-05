@@ -1,0 +1,58 @@
+---
+title: "Effect UI"
+description: "The auth state for Effect UI components."
+---
+
+Import these from `@monarcode/session-kit/effect-ui`. To set it up, see
+[Use Effect UI](/docs/effect/ui).
+
+## Functions
+
+### createAuthOwner
+
+Creates the owner of the auth state for an Effect UI app: a headless component that shares who is signed in with the components below it.
+
+Components name it in `reads`, and get a [`SharedAuthState`](#sharedauthstate). In the browser the owner follows your client, so they re-render when someone signs in or out, or the session changes. It also mounts the client while it's on the page, as `AuthProvider` does in React.
+
+Throws `INVALID_OPTIONS` when `user` isn't an Effect Schema. Once a client is registered in `Register`, a Schema for another user is a type error.
+
+On the server, it renders with the state you pass as `initial`, such as the request's session ([`AuthOwnerProps`](#authownerprops)). The page carries that state, never tokens. Provide `Auth` from `@monarcode/session-kit/effect` on both sides, with your client in the browser and the request's session on the server.
+
+## Types
+
+### AuthOwner
+
+The owner of the auth state in an Effect UI app, from [`createAuthOwner`](#createauthowner). It's a headless component: place it once, near the root, and components below it read its [`SharedAuthState`](#sharedauthstate) through `reads`.
+
+Keep it on the page for as long as the page is open. Each time it mounts, it starts from `initial` until your client's state reaches it.
+
+Members:
+
+- `Session`: The Schema of a signed-in session, `{ sessionId, user }`: for a root's props that carry the server's session to the browser.
+- `State`: The Schema of a [`SharedAuthState`](#sharedauthstate): for a root's props that carry the client's state on a plain mount.
+
+### AuthOwnerOptions
+
+The options of [`createAuthOwner`](#createauthowner).
+
+<auto-type-table
+  cwd
+  path="node_modules/@monarcode/session-kit/dist/effect-ui/index.d.ts"
+  name="AuthOwnerOptions"
+/>
+
+### AuthOwnerProps
+
+The props of an [`AuthOwner`](#authowner).
+
+<auto-type-table
+  cwd
+  path="node_modules/@monarcode/session-kit/dist/effect-ui/index.d.ts"
+  name="AuthOwnerProps"
+/>
+
+### SharedAuthState
+
+The auth state an [`AuthOwner`](#authowner) shares with the components that read it: who is signed in, and where the session stands. It's `AuthState` without `error` and `version`, so it can travel in a server-rendered page.
+
+Check `status` to narrow `user`, as on `AuthState`: it's set while `authenticated`, `refreshing` or `locked`, and `null` otherwise.

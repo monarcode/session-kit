@@ -1,12 +1,15 @@
 # session-kit examples
 
-Ten small apps, one per supported setup and one written with Effect, all
-signing in against [DummyJSON's auth API](https://dummyjson.com/docs/auth).
-The nine web apps share the same pages: `/login`, prefilled with DummyJSON's
+Twelve small apps, one per supported setup and three written with Effect,
+all signing in against
+[DummyJSON's auth API](https://dummyjson.com/docs/auth). The nine web apps
+with a router share the same pages: `/login`, prefilled with DummyJSON's
 test user, and a protected `/` that shows the user, calls `auth/me` with the
 access token, and signs out. The Expo app has the same sign-in screen, and
 splits the protected part into a home screen and a `/profile` screen that
-calls `auth/me`, so a deep link has somewhere to go.
+calls `auth/me`, so a deep link has somewhere to go. The two Effect UI apps
+have one page: the same sign-in form while signed out, and the user's todos
+once signed in.
 
 | App                                                          | Setup                                             | User comes from |
 | ------------------------------------------------------------ | ------------------------------------------------- | --------------- |
@@ -20,6 +23,8 @@ calls `auth/me`, so a deep link has somewhere to go.
 | [`react-router-framework-ssr`](./react-router-framework-ssr) | React Router framework mode with server rendering | Login response  |
 | [`next-app`](./next-app)                                     | Next.js App Router with Proxy                     | Login response  |
 | [`expo-router`](./expo-router)                               | Expo Router on iOS and Android (Expo SDK 58)      | Login response  |
+| [`effect-ui-spa`](./effect-ui-spa)                           | Effect UI in a single-page app                    | Access token    |
+| [`effect-ui-ssr`](./effect-ui-ssr)                           | Effect UI with server rendering                   | Access token    |
 
 ## Run one
 
@@ -111,12 +116,37 @@ run ios` and `run android` build it natively. In CI it is only bundled, with
   the foreground. `Stack.Protected` guards the screens, and
   `app/+native-intent.tsx` keeps a deep link for after the sign-in. The
   `expo-secure-store` config plugin keeps the session out of Android backups.
+- **Effect UI** apps are written with Effect's `effect/ui`, and have no
+  router. `src/owner.ts` makes the owner of the auth state with
+  `createAuthOwner`, from the `SessionUser` Schema the client reads from the
+  access token, and the root in `src/app.ts` places it. The components in
+  `src/ui.ts` read it. The header shows who is signed in, the page shows the
+  sign-in form while signed out, and the todos are a `Query` with the user's
+  ID in its args and `dropPrevious`, turned off while signed out. The todos
+  come from `auth/todos/user/{id}`, which needs the access token. Each app
+  has its own `src/sign-in.ts`, the Command the form issues.
+- **Effect UI in a single-page app** keeps the tokens in web storage, with
+  the TanStack Start Effect app's `src/auth.ts`. `src/main.ts` mounts the
+  client before it mounts the root, so the first frame shows who is signed
+  in.
+- **Effect UI with server rendering** keeps the session in an encrypted
+  `httpOnly` cookie (`src/server/auth.ts`). Its server entry,
+  `src/entry.server.ts`, adds routes to Effect's `HttpRouter` and gives each
+  request a cookie jar with `requestJar`: the page, rendered with the
+  request's session and todos, the session route, and `/api/sign-in`, which
+  signs in with DummyJSON. The browser entry, `src/entry.client.ts`, starts
+  the `createMirrorAuth` client from the session the page carries, and
+  hydrates. The client signs in through `/api/sign-in`, and signs out and
+  gets the access token through the session route. It runs with `vite dev`
+  only, which uses a development secret unless `SESSION_SECRET` is set:
+  without the plugin's `serverOutDir`, a build keeps no server to run.
 
 Each app is self-contained, so it can be copied out on its own. That is why
 the client-side web apps have the same `ui.tsx`, apart from where the hooks
 come from, rather than sharing one. The
 server-rendered apps have their own, since they sign in on the server, and so
-does the Effect app, whose handlers run Effects. The apps differ in where the
+does the TanStack Start app written with Effect, whose handlers run Effects.
+The two Effect UI apps share their `src/ui.ts`. The apps differ in where the
 user comes from on purpose, so both user sources appear: the login response,
 validated by a schema, or the access token's claims, read with
 `fromAccessToken`. DummyJSON supports both.

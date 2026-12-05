@@ -11,6 +11,7 @@
 // "./expo": dist/expo/index.d.ts
 // "./effect": dist/effect/index.d.ts
 // "./effetch": dist/effetch/index.d.ts
+// "./effect-ui": dist/effect-ui/index.d.ts
 
 // dist/core/client.d.ts
 import { type UserSource } from "./sources.js";
@@ -155,11 +156,21 @@ export type AccessTokenUser<C, U> = {
     readonly map: (claims: C) => U;
     readonly decode: (accessToken: string) => unknown;
 };
-export type UserSource = StandardSchemaV1 | AccessTokenUser<any, any>;
+export type IdTokenUser<C, U> = {
+    readonly kind: "idToken";
+    readonly claims: StandardSchemaV1<unknown, C>;
+    readonly map: (claims: C) => U;
+    readonly decode: (idToken: string) => unknown;
+};
+export type UserSource = StandardSchemaV1 | AccessTokenUser<any, any> | IdTokenUser<any, any>;
 export type FromAccessTokenOptions = {
     decode?: ((accessToken: string) => unknown) | undefined;
 };
 export declare function fromAccessToken<S extends StandardSchemaV1, U = StandardSchemaV1.InferOutput<S>>(claims: S, map?: (claims: StandardSchemaV1.InferOutput<S>) => U, options?: FromAccessTokenOptions): AccessTokenUser<StandardSchemaV1.InferOutput<S>, U>;
+export type FromIdTokenOptions = {
+    decode?: ((idToken: string) => unknown) | undefined;
+};
+export declare function fromIdToken<S extends StandardSchemaV1, U = StandardSchemaV1.InferOutput<S>>(claims: S, map?: (claims: StandardSchemaV1.InferOutput<S>) => U, options?: FromIdTokenOptions): IdTokenUser<StandardSchemaV1.InferOutput<S>, U>;
 
 // dist/core/storage.d.ts
 type MaybePromise<T> = T | Promise<T>;
@@ -183,15 +194,16 @@ export declare function memoryStorage(): AuthStorage;
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { AuthDebug } from "./debug.js";
 import type { AuthError } from "./errors.js";
-import type { AccessTokenUser, UserSource } from "./sources.js";
+import type { AccessTokenUser, IdTokenUser, UserSource } from "./sources.js";
 import type { AuthStorage } from "./storage.js";
-export type User<Src extends UserSource> = Src extends AccessTokenUser<any, infer U> ? U : Src extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<Src> : never;
-export type UserInput<Src extends UserSource> = Src extends AccessTokenUser<any, any> ? never : Src extends StandardSchemaV1 ? StandardSchemaV1.InferInput<Src> : never;
+export type User<Src extends UserSource> = Src extends AccessTokenUser<any, infer U> ? U : Src extends IdTokenUser<any, infer U> ? U : Src extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<Src> : never;
+export type UserInput<Src extends UserSource> = Src extends AccessTokenUser<any, any> | IdTokenUser<any, any> ? never : Src extends StandardSchemaV1 ? StandardSchemaV1.InferInput<Src> : never;
 export type Tokens = {
     accessToken: string;
     refreshToken?: string | undefined;
     expiresIn?: number | undefined;
     expiresAt?: number | undefined;
+    idToken?: string | undefined;
 };
 export type SignInInput<I> = [
     I
@@ -228,6 +240,7 @@ export type Credentials = Readonly<{
     sessionId: string;
     accessToken: string;
     expiresAt?: number | undefined;
+    idToken?: string | undefined;
 }>;
 export type AuthStatus = "initializing" | "authenticated" | "refreshing" | "locked" | "unauthenticated" | "unavailable";
 type StateFields = {
@@ -292,8 +305,56 @@ export type AuthOptions<Src extends UserSource> = {
     revoke?: RevokeFn | undefined;
     maxAge?: number | undefined;
     debug?: AuthDebug | undefined;
-    locking?: (Src extends AccessTokenUser<any, any> ? never : true | AuthLocking) | undefined;
+    locking?: (Src extends AccessTokenUser<any, any> | IdTokenUser<any, any> ? never : true | AuthLocking) | undefined;
 };
+
+// dist/effect-ui/index.d.ts
+export { createAuthOwner } from "./owner.js";
+export type { AuthOwner, AuthOwnerOptions, AuthOwnerProps, SharedAuthState, } from "./owner.js";
+
+// dist/effect-ui/owner.d.ts
+import * as Schema from "effect/Schema";
+import { Component } from "effect/ui";
+import type { UserOf } from "../core/infer.js";
+import type { RegisteredAuth } from "../core/register.js";
+import type { Session } from "../core/types.js";
+import { Auth } from "../effect/auth.js";
+export type SharedAuthState<U> = {
+    readonly status: "authenticated" | "refreshing" | "locked";
+    readonly user: U;
+    readonly sessionId: string;
+} | {
+    readonly status: "initializing" | "unauthenticated";
+    readonly user: null;
+    readonly sessionId: null;
+} | {
+    readonly status: "unavailable";
+    readonly user: null;
+    readonly sessionId: string | null;
+};
+export type AuthOwnerProps<U> = {
+    initial?: SharedAuthState<U> | Session<U> | null | undefined;
+};
+export type AuthOwnerOptions<S> = {
+    user: S;
+};
+export interface AuthOwner<U> extends Component.Headless<AuthOwnerProps<U>, never, {}, Auth, never, Component.Shared<"SessionKitAuth">, SharedAuthState<U>, never, never, SharedAuthState<U>, unknown, {}> {
+    readonly Session: Schema.Codec<Session<U>, unknown>;
+    readonly State: Schema.Codec<SharedAuthState<U>, unknown>;
+}
+type UserMismatch = {
+    readonly "~error": "The user Schema must describe the user of the client registered in Register";
+};
+type MatchesRegisteredUser<S extends Schema.Codec<any, any>> = unknown extends UserOf<RegisteredAuth> ? unknown : [
+    Schema.Schema.Type<S>
+] extends [
+    UserOf<RegisteredAuth>
+] ? [
+    UserOf<RegisteredAuth>
+] extends [
+    Schema.Schema.Type<S>
+] ? unknown : UserMismatch : UserMismatch;
+export declare function createAuthOwner<S extends Schema.Codec<any, any>>(options: AuthOwnerOptions<S> & MatchesRegisteredUser<S>): AuthOwner<Schema.Schema.Type<S>>;
 
 // dist/effect/auth.d.ts
 import * as Context from "effect/Context";
@@ -445,7 +506,7 @@ export { AuthError } from "./core/errors.js";
 export { createMirrorAuth } from "./core/mirror.js";
 export { loginHref, safeReturnTo } from "./core/return-to.js";
 export { isSignedIn } from "./core/signed-in.js";
-export { fromAccessToken } from "./core/sources.js";
+export { fromAccessToken, fromIdToken } from "./core/sources.js";
 export { memoryStorage, webStorage } from "./core/storage.js";
 export type { AuthDebug, AuthDebugEvent, AuthDebugOptions, AuthDebugType, } from "./core/debug.js";
 export type { AuthErrorCode, AuthErrorOptions } from "./core/errors.js";
@@ -453,7 +514,7 @@ export type { SessionOf, UserOf } from "./core/infer.js";
 export type { ClientCredentials, MirrorAuth, MirrorAuthOptions, MirrorCredentials, } from "./core/mirror.js";
 export type { Register, RegisteredAuth } from "./core/register.js";
 export type { SafeReturnToOptions } from "./core/return-to.js";
-export type { AccessTokenUser, FromAccessTokenOptions, UserSource, } from "./core/sources.js";
+export type { AccessTokenUser, FromAccessTokenOptions, FromIdTokenOptions, IdTokenUser, UserSource, } from "./core/sources.js";
 export type { AuthStorage, WebStorageOptions } from "./core/storage.js";
 export type { AuthClient, AuthLocking, AuthOptions, AuthState, AuthStatus, Credentials, RefreshFn, RefreshResult, RevokeFn, Session, SignInInput, Tokens, User, UserInput, } from "./core/types.js";
 
@@ -783,10 +844,20 @@ export declare function sessionHandler<U, I>(serverAuth: ServerAuth<U, I>): Sess
 // dist/server/index.d.ts
 export { createServerAuth } from "./auth.js";
 export { sessionHandler } from "./handler.js";
+export { requestJar } from "./request-jar.js";
 export type { ClientCredentials } from "../core/mirror.js";
 export type { RefreshIfDueOptions, RequestAuth, ServerAuth, ServerAuthOptions, SessionCookieOptions, SessionMiddlewareOptions, } from "./auth.js";
 export type { CookieJar, CookieOptions } from "./cookies.js";
 export type { SessionHandler } from "./handler.js";
+export type { RequestJar } from "./request-jar.js";
+
+// dist/server/request-jar.d.ts
+import { type CookieJar } from "./cookies.js";
+export type RequestJar = {
+    readonly jar: CookieJar;
+    respond: (render: () => Promise<Response>) => Promise<Response>;
+};
+export declare function requestJar(request: Request): RequestJar;
 
 // dist/tanstack-router/connect.d.ts
 import { type AuthSource } from "../react/context.js";

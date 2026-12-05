@@ -15,8 +15,8 @@ export const auth = createAuth({
 	refresh: ({ refreshToken, signal }) => refreshSession(refreshToken, signal),
 });
 
-// Registered once, so every `Auth` Effect, and the hooks, carry this
-// client's user.
+// Registered once, so everything typed by `Register`, such as every `Auth`
+// Effect, carries this client's user.
 declare module "@monarcode/session-kit" {
 	interface Register {
 		auth: typeof auth;

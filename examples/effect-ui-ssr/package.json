@@ -1,0 +1,20 @@
+{
+	"name": "session-kit-example-effect-ui-ssr",
+	"private": true,
+	"description": "session-kit with Effect UI and server rendering: the session in an encrypted cookie, against DummyJSON's auth API",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build && tsc --noEmit"
+	},
+	"dependencies": {
+		"@monarcode/effetch": "0.1.1",
+		"@monarcode/session-kit": "workspace:*",
+		"effect": "4.2.0"
+	},
+	"devDependencies": {
+		"@types/node": "22.20.4",
+		"typescript": "6.0.3",
+		"vite": "8.4.1"
+	}
+}

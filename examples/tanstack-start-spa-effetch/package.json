@@ -9,21 +9,21 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
-		"@effect/atom-react": "4.1.7",
-		"@monarcode/effetch": "0.1.0",
-		"@monarcode/effetch-query": "0.1.0",
+		"@effect/atom-react": "4.2.0",
+		"@monarcode/effetch": "0.1.1",
+		"@monarcode/effetch-query": "0.1.1",
 		"@monarcode/session-kit": "workspace:*",
 		"@tanstack/react-router": "1.170.46",
-		"@tanstack/react-start": "1.169.7",
-		"effect": "4.1.7",
+		"@tanstack/react-start": "1.170.0",
+		"effect": "4.2.0",
 		"react": "19.3.1",
 		"react-dom": "19.3.1"
 	},
 	"devDependencies": {
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
-		"@vitejs/plugin-react": "6.3.0",
+		"@vitejs/plugin-react": "6.3.1",
 		"typescript": "6.0.3",
-		"vite": "8.3.7"
+		"vite": "8.4.1"
 	}
 }

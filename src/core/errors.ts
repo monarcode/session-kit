@@ -24,9 +24,9 @@ export type AuthErrorCode =
 	 * such as a user that isn't a plain JSON object.
 	 *
 	 * It also covers a schema that doesn't return its own output unchanged
-	 * (saved users are checked again when restored), an access token that
-	 * `fromAccessToken` can't read, and a user your refresh callback returned
-	 * that the schema rejects.
+	 * (saved users are checked again when restored), a token that
+	 * `fromAccessToken` or `fromIdToken` can't read or that's missing, and a
+	 * user your refresh callback returned that the schema rejects.
 	 */
 	| "USER_VALIDATION_FAILED"
 	/**

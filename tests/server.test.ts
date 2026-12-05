@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { AuthError, fromAccessToken } from "@monarcode/session-kit";
+import {
+	AuthError,
+	fromAccessToken,
+	fromIdToken,
+} from "@monarcode/session-kit";
 import {
 	createServerAuth,
+	requestJar,
 	sessionHandler,
 	type CookieJar,
 	type CookieOptions,
@@ -13,7 +18,10 @@ import { z } from "zod";
 
 import {
 	code,
+	cookieHeader,
 	deferred,
+	deleted,
+	flush,
 	jwt,
 	SECRET,
 	tokens,
@@ -544,6 +552,36 @@ test("with fromAccessToken, the user is read from the token and there is no upda
 	assert.deepEqual(await app.getSession(tab.request(false)), session);
 });
 
+test("with fromIdToken, the cookie keeps the ID token, and clientCredentials don't send it", async () => {
+	const app = createServerAuth({
+		name: "test",
+		user: fromIdToken(z.object({ sub: z.string() }), (claims) => ({
+			id: claims.sub,
+		})),
+		secret: SECRET,
+		clientCredentials: true,
+	});
+	const tab = browser();
+	const idToken = jwt({ sub: "alice" });
+	const session = await app.signIn(tab.request(), {
+		accessToken: "opaque-access",
+		idToken,
+	});
+	assert.deepEqual(session.user, { id: "alice" });
+	assert.deepEqual(await app.getSession(tab.request(false)), session);
+	assert.equal((await app.credentials.get(tab.request()))?.idToken, idToken);
+	assert.equal(
+		(await app.credentials.get(tab.request(false)))?.idToken,
+		idToken,
+	);
+	const sent = await app.clientCredentials.get(tab.request());
+	assert.deepEqual(Object.keys(sent!), [
+		"sessionId",
+		"accessToken",
+		"expiresIn",
+	]);
+});
+
 test("calls in one request share what it read and wrote", async () => {
 	const app = server();
 	const tab = browser();
@@ -1038,4 +1076,81 @@ test("sessionHandler answers an AuthError with its code, and throws anything els
 		failing(new TypeError("a bug"))(toRoute(), browser().request()),
 		TypeError,
 	);
+});
+
+test("requestJar reads the request's cookies and sets the session cookie on the response", async () => {
+	const app = server();
+	const signIn = requestJar(
+		new Request("https://app.test/login", { method: "POST" }),
+	);
+	const signedIn = await signIn.respond(async () => {
+		await app.signIn(signIn.jar, tokens());
+		return new Response("Signed in");
+	});
+	const line = signedIn.headers
+		.getSetCookie()
+		.find((cookie) => cookie.startsWith("test.session="));
+	assert.match(line ?? "", /; HttpOnly/);
+	assert.equal(signIn.jar.writable, false);
+
+	const cookie = cookieHeader(signedIn);
+	const page = requestJar(
+		new Request("https://app.test/", { headers: { cookie } }),
+	);
+	assert.deepEqual((await app.getSession(page.jar))?.user, user);
+
+	// A redirect's headers can't change, so it's copied with the cookies.
+	const signOut = requestJar(
+		new Request("https://app.test/logout", { headers: { cookie } }),
+	);
+	const redirect = await signOut.respond(async () => {
+		await app.signOut(signOut.jar);
+		return Response.redirect("https://app.test/login", 303);
+	});
+	assert.equal(redirect.status, 303);
+	assert.ok(deleted(redirect).includes("test.session"));
+});
+
+test("requestJar's respond waits for a refresh still under way", async () => {
+	const started = deferred<void>();
+	const held = deferred<void>();
+	const app = server({
+		refresh: async () => {
+			started.resolve();
+			await held.promise;
+			return { accessToken: "access-2", expiresIn: 900 };
+		},
+	});
+	const signIn = requestJar(new Request("https://app.test/login"));
+	const signedIn = await signIn.respond(async () => {
+		// Due at once: it expires within the minute refreshIfDue looks ahead.
+		await app.signIn(signIn.jar, tokens({ expiresIn: 30 }));
+		return new Response("Signed in");
+	});
+
+	const { jar, respond } = requestJar(
+		new Request("https://app.test/", {
+			headers: { cookie: cookieHeader(signedIn) },
+		}),
+	);
+	let answered = false;
+	const responding = respond(async () => {
+		// Started, not awaited, as by a query the page didn't wait for.
+		void app.refreshIfDue(jar);
+		await started.promise;
+		return new Response("Page");
+	}).then((response) => {
+		answered = true;
+		return response;
+	});
+	await flush();
+	assert.equal(answered, false);
+	held.resolve();
+	const page = await responding;
+	const next = requestJar(
+		new Request("https://app.test/", {
+			headers: { cookie: cookieHeader(page) },
+		}),
+	);
+	assert.equal((await app.credentials.get(next.jar))?.accessToken, "access-2");
 });

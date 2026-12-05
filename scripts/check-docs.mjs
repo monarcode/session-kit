@@ -24,6 +24,9 @@ const subpathOptions = {
 	// Next apps resolve like a bundler: `next` has no `exports`, so
 	// `next/headers` resolves only that way.
 	"./next": { bundlerOnly: true },
+	// `effect/ui` is new in effect 4.2. The CI job for the oldest peers has
+	// 4.1, so the examples are skipped there.
+	"./effect-ui": { requires: { effect: "4.2" } },
 };
 
 /**
@@ -48,6 +51,7 @@ const subpaths = Object.entries(
 			directory: join(source, "..") + sep,
 			dom: true,
 			bundlerOnly: false,
+			requires: {},
 			...subpathOptions[name],
 		};
 	});
@@ -274,9 +278,21 @@ function extractJsdocExamples(program) {
 	const sources = program
 		.getSourceFiles()
 		.filter((file) => file.fileName.startsWith(join(root, "src") + sep));
+	const skipped = new Set();
 	for (const source of sources) {
 		const text = source.text;
-		const { dom, bundlerOnly } = subpathOf(source.fileName);
+		const { name, dom, bundlerOnly, requires } = subpathOf(source.fileName);
+		const missing = Object.entries(requires).find(
+			([dependency, minimum]) => !installedAtLeast(dependency, minimum),
+		);
+		if (missing) {
+			if (!skipped.has(name))
+				console.log(
+					`- ${name}'s JSDoc examples skipped: they need ${missing[0]} ${missing[1]} or later`,
+				);
+			skipped.add(name);
+			continue;
+		}
 		for (const comment of text.matchAll(/\/\*\*[\s\S]*?\*\//g)) {
 			const firstLine = text.slice(0, comment.index).split("\n").length;
 			let block;

@@ -38,6 +38,7 @@ import {
 	createAuth,
 	createMirrorAuth,
 	fromAccessToken,
+	fromIdToken,
 	isSignedIn,
 	memoryStorage,
 	webStorage,
@@ -49,6 +50,8 @@ import {
 	type AuthState,
 	type AuthStatus,
 	type AuthStorage,
+	type Credentials,
+	type IdTokenUser,
 	type MirrorAuth,
 	type RefreshFn,
 	type Session,
@@ -353,6 +356,45 @@ const claimsUser = createAuth({
 });
 const sub: string | undefined = claimsUser.state.get().user?.sub;
 void sub;
+
+// A user read from the ID token: tokens only, like the access token's.
+const idTokenSource = fromIdToken(
+	z.object({ sub: z.string(), email: z.string() }),
+	(claims) => ({ id: claims.sub, email: claims.email }),
+);
+const idTokenSourceType: IdTokenUser<
+	{ sub: string; email: string },
+	{ id: string; email: string }
+> = idTokenSource;
+void idTokenSourceType;
+const idTokenAuth = createAuth({
+	name: "id-token-user",
+	user: idTokenSource,
+	storage: memoryStorage(),
+	refresh: async () => ({ accessToken: "token", idToken: "id-token" }),
+});
+void idTokenAuth.signIn({ accessToken: "token", idToken: "id-token" });
+// @ts-expect-error Users come from the ID token, so signIn takes no user.
+void idTokenAuth.signIn({ accessToken: "token", idToken: "id", user: {} });
+// @ts-expect-error There is no updateUser; refresh to get a new ID token.
+void idTokenAuth.updateUser;
+const idEmail: string | undefined = idTokenAuth.state.get().user?.email;
+void idEmail;
+const idTokenNever: [UserInput<typeof idTokenSource>] extends [never]
+	? true
+	: false = true;
+void idTokenNever;
+createAuth({
+	name: "id-token-locked",
+	user: idTokenSource,
+	storage: memoryStorage(),
+	// @ts-expect-error A user read from a token can't show while it's locked.
+	locking: true,
+});
+// Any source keeps an ID token, and credentials give it back.
+void tokenAuth.signIn({ accessToken: "token", idToken: "id-token" });
+const idTokenBack: string | undefined = (null as Credentials | null)?.idToken;
+void idTokenBack;
 
 // Storage may be synchronous or asynchronous.
 const asyncStorage: AuthStorage = {

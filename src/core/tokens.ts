@@ -11,6 +11,7 @@ export function tokensOf(saved: SessionTokens): SessionTokens {
 		accessToken: saved.accessToken,
 		refreshToken: saved.refreshToken,
 		expiresAt: saved.expiresAt,
+		idToken: saved.idToken,
 	};
 }
 
@@ -106,6 +107,19 @@ export function validateTokens(value: unknown): SessionTokens {
 			"Refresh token must be a nonempty string",
 		);
 	}
+	// 0.1.0 ignored `idToken`, so a backend's `null` or blank one still means
+	// there's none.
+	if (
+		value.idToken !== undefined &&
+		value.idToken !== null &&
+		typeof value.idToken !== "string"
+	) {
+		throw new AuthError("INVALID_SESSION", "ID token must be a string");
+	}
+	const idToken =
+		typeof value.idToken === "string" && value.idToken.trim()
+			? value.idToken
+			: undefined;
 	return {
 		accessToken: value.accessToken,
 		refreshToken: value.refreshToken,
@@ -113,7 +127,22 @@ export function validateTokens(value: unknown): SessionTokens {
 			value.expiresAt,
 			"expiresAt must be positive Unix milliseconds",
 		),
+		idToken,
 	};
+}
+
+/**
+ * `saved` with `current`'s ID token when it has none. A refresh never drops
+ * the ID token, so a save of the same session without one comes from an
+ * older version, and the last one still holds.
+ */
+export function withLastIdToken<T extends SessionTokens>(
+	saved: T,
+	current: SessionTokens,
+): T {
+	return saved.idToken !== undefined || current.idToken === undefined
+		? saved
+		: { ...saved, idToken: current.idToken };
 }
 
 /**

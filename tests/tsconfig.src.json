@@ -1,0 +1,8 @@
+{
+	// The package's source without `src/effect-ui`, which needs effect 4.2.
+	// CI's job for the oldest peers type-checks it after installing them.
+	"extends": "../tsconfig.json",
+	"compilerOptions": { "noEmit": true },
+	"include": ["../src/**/*.ts"],
+	"exclude": ["../src/effect-ui"]
+}

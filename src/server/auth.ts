@@ -98,7 +98,8 @@ export type ServerAuthOptions<Src extends UserSource> = {
 	name: string;
 	/**
 	 * Where the user comes from: a schema that checks the `user` passed to
-	 * `signIn`, or `fromAccessToken(…)`. The cookie is trusted once sealed,
+	 * `signIn`, or `fromAccessToken(…)` or `fromIdToken(…)`. The cookie is
+	 * trusted once sealed,
 	 * but `signIn` doesn't check its input with your backend
 	 * ({@link RequestAuth}'s `signIn` says what to do).
 	 */
@@ -268,7 +269,7 @@ type RequestAuthBase<U, I> = {
 	 * Signs in by sealing your backend's tokens and the user into the cookie,
 	 * replacing any session it held. Pass what your backend's sign-in
 	 * returned: `accessToken`, `refreshToken` if there is one, and `user`
-	 * unless the user comes from the access token. Resolves the new session,
+	 * unless the user comes from a token. Resolves the new session,
 	 * which holds no tokens, so you can return it to the browser.
 	 *
 	 * It never calls your backend, and trusts what it's given. If the browser
@@ -511,7 +512,8 @@ type ServerAuthBase<U, I> = {
  * alone has `isCurrent` and `state`.
  *
  * `U` is the user, and `I` is the user `signIn` accepts, or `never` with
- * `fromAccessToken`. Write `typeof serverAuth` rather than spelling them out.
+ * `fromAccessToken` or `fromIdToken`. Write `typeof serverAuth` rather than
+ * spelling them out.
  *
  * Nothing is kept between requests except a short record of new tokens, so
  * parallel requests that carry the same cookie share one refresh. That
@@ -723,6 +725,7 @@ export function createServerAuth<Src extends UserSource>(
 			sessionId: stored.id,
 			accessToken: stored.accessToken,
 			expiresAt: stored.expiresAt,
+			...(stored.idToken !== undefined && { idToken: stored.idToken }),
 		});
 	}
 
@@ -742,6 +745,7 @@ export function createServerAuth<Src extends UserSource>(
 					sessionId: stored.id,
 					accessToken: stored.accessToken,
 					expiresAt: stored.expiresAt,
+					...(stored.idToken !== undefined && { idToken: stored.idToken }),
 				});
 			throw new AuthError(
 				"REFRESH_FAILED",
@@ -907,7 +911,7 @@ export function createServerAuth<Src extends UserSource>(
 				renew: (credentials: unknown) =>
 					serverAuth.clientCredentials.renew(jar, credentials),
 			}),
-			// A user read from the access token can't be updated on its own.
+			// A user read from a token can't be updated on its own.
 			...(users.saved && {
 				updateUser: (input: I | (() => Promise<I>)) =>
 					updateUser(jar, input),

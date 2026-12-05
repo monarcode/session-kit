@@ -1,0 +1,740 @@
+---
+title: Use Effect UI
+description: Show who is signed in in your Effect UI components, in a single-page or a server-rendered app, and keep one account's data from the next.
+---
+
+[Effect UI](https://effect.website), in `effect/ui`, renders your pages
+from Effect components. Those components need to know who is signed in, and
+to update when someone signs in or out. This guide gives your app an
+owner of the auth state: one headless component, near the root, that every
+other component reads. It follows the same client as your Effects, so the
+page and your API calls never disagree about the account.
+
+The guide sets up a single-page app first, then renders the same components
+on the server. Both run in
+[`examples/effect-ui-spa`](https://github.com/monarcode/session-kit/tree/main/examples/effect-ui-spa)
+and
+[`examples/effect-ui-ssr`](https://github.com/monarcode/session-kit/tree/main/examples/effect-ui-ssr).
+
+## Before you begin
+
+- Follow steps 1, 2, 3 and 6 of
+  [Use Effect in the browser](/docs/effect/browser). This guide builds on
+  the `src/backend.ts`, `src/refresh.ts`, `src/auth.ts`, `src/api.ts` and
+  `src/user.ts` they add.
+- Know Effect UI's components, `reads` and queries. Effect UI is new in
+  Effect 4.2, and its modules are marked unstable.
+- To render on the server, also follow
+  [Use Effect on the server](/docs/effect/server).
+
+## Installation
+
+To install the packages, run the following command:
+
+```npm
+npm install @monarcode/session-kit effect @monarcode/effetch
+```
+
+`./effect-ui` needs `effect` 4.2 or newer. Session kit's other entry points
+work from 4.1.
+
+## 1. Create the owner
+
+`createAuthOwner` takes your user's Effect Schema, and returns the owner,
+typed by that user:
+
+```ts title="src/owner.ts"
+import { createAuthOwner } from "@monarcode/session-kit/effect-ui";
+
+import { userSchema } from "./backend.js";
+
+export const AppAuth = createAuthOwner({ user: userSchema });
+```
+
+`userSchema` is the one your client validates with.
+`Schema.toStandardSchemaV1` returns the Effect Schema itself, so one Schema
+serves both. Once your client is registered, a Schema for another user is a
+type error.
+
+## 2. Read who is signed in
+
+A component names the owner in `reads`, and gets `status`, `user` and
+`sessionId`, never a token. `user` is set while someone is signed in, even
+while the access token is refreshing or the app is locked. While `status` is
+`initializing`, no one knows yet:
+
+```ts title="src/ui/greeting.ts"
+import * as Schema from "effect/Schema";
+import { Html } from "effect/ui/html";
+
+import { AppAuth } from "../owner.js";
+
+export const Greeting = Html.component({
+  name: "Greeting",
+  model: Schema.Null,
+  message: Schema.Never,
+  reads: { auth: AppAuth },
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => {
+    const auth = h.reads.auth;
+    if (auth.status === "initializing") return h.p("Checking your session…");
+    return h.p(
+      auth.user ? `Welcome back, ${auth.user.firstName}` : "You're signed out.",
+    );
+  },
+});
+```
+
+The component re-renders when someone signs in or out, in this tab or
+another one, and when the session ends.
+
+## 3. Place the owner at the root
+
+The root renders the owner once, around the rest of the page, and starts it
+from the state it's given:
+
+```ts title="src/ui/app.ts"
+import * as Schema from "effect/Schema";
+import { Html } from "effect/ui/html";
+
+import { AppAuth } from "../owner.js";
+import { Account } from "./account.js";
+import { Greeting } from "./greeting.js";
+import { Todos } from "./todos.js";
+
+export const App = Html.component({
+  name: "App",
+  props: Schema.Struct({ auth: AppAuth.State }),
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    AppAuth(h, {
+      props: { initial: h.props.auth },
+      view: () => h.main(Greeting(h, {}), Account(h, {}), Todos(h, {})),
+    }),
+});
+```
+
+`Account` comes in step 4, and `Todos` in step 5. Mount the app with your
+client's state, and provide `Auth` and the API client under it:
+
+```ts title="src/main.ts"
+import { Auth } from "@monarcode/session-kit/effect";
+import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Layer from "effect/Layer";
+import { BrowserHost } from "effect/ui/html";
+
+import { ApiClientLive } from "./api.js";
+import { auth } from "./auth.js";
+import { App } from "./ui/app.js";
+
+// Restores the saved session now, so the first frame shows who is signed in.
+auth.mount();
+
+const Main = BrowserHost.mount(
+  App,
+  { auth: auth.state.get() },
+  document.getElementById("app")!,
+).pipe(
+  Layer.provide(ApiClientLive),
+  Layer.provide(Auth.layer(auth)),
+  Layer.provide(FetchHttpClient.layer),
+);
+
+Layer.launch(Main).pipe(Effect.runFork);
+```
+
+The owner mounts the client while it's on the page, as `AuthProvider` does
+in React. Mounting it first, as `src/main.ts` does, restores the session
+from synchronous storage, such as `webStorage()`, before the first frame.
+Without that, the page starts `initializing`, then shows who is signed in.
+
+## 4. Sign in and out
+
+Session kit doesn't sign users in: your backend checks the password, and
+the client saves what it returns. A component asks for that with a Command.
+Declare it as a `Command.Service`, whose layer takes the services it needs:
+
+```ts title="src/sign-in.ts"
+import { Auth } from "@monarcode/session-kit/effect";
+import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
+import { Command } from "effect/ui";
+
+import type { ApiClient } from "./api.js";
+import { login } from "./user.js";
+
+/** A Command's error is a Schema, as a query's is. */
+export class SignInFailed extends Schema.TaggedError<SignInFailed>()(
+  "SignInFailed",
+  { message: Schema.String },
+) {}
+
+export class SignIn extends Command.Service<SignIn>()("app/SignIn", {
+  // `Redacted`, so Effect UI's message log never shows the password.
+  args: { username: Schema.String, password: Schema.Redacted(Schema.String) },
+  success: Schema.Void,
+  error: SignInFailed,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      // A Command's body gets only Effect UI's services, so take yours here.
+      const services = yield* Effect.context<ApiClient | Auth>();
+      return ({ username, password }) =>
+        login(username, Redacted.value(password)).pipe(
+          Effect.flatMap(({ accessToken, refreshToken, ...user }) =>
+            Auth.signIn({ accessToken, refreshToken, user }),
+          ),
+          Effect.mapError(
+            (error) =>
+              new SignInFailed({
+                // A wrong password is a 400, with DummyJSON's own message.
+                message:
+                  error._tag === "HttpError"
+                    ? (error.body?.message ?? "Couldn't sign in")
+                    : error.message,
+              }),
+          ),
+          Effect.provideContext(services),
+        );
+    }),
+  );
+}
+```
+
+The form keeps what's typed in its Model, and runs `SignIn` when it's sent.
+It doesn't navigate afterwards. The owner follows the client, so every
+component that reads it updates once the session is saved:
+
+```ts title="src/ui/sign-in-form.ts"
+import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+
+import { SignIn } from "../sign-in.js";
+
+const Password = Schema.Redacted(Schema.String);
+
+const Message = UiSchema.TaggedEnum({
+  ChangedUsername: { value: Schema.String },
+  ChangedPassword: { value: Password },
+  Submitted: {},
+  FailedSignIn: { message: Schema.String },
+});
+
+export const SignInForm = Html.component({
+  name: "SignInForm",
+  model: Schema.Struct({
+    username: Schema.String,
+    password: Password,
+    error: Schema.NullOr(Schema.String),
+  }),
+  message: Message,
+})
+  .make({
+    init: () => ({ username: "", password: Redacted.make(""), error: null }),
+    update: {
+      ChangedUsername: ($, { value }) => $.evolve({ username: value }),
+      ChangedPassword: ($, { value }) => $.evolve({ password: value }),
+      Submitted: ($) => {
+        const { username, password } = $.model;
+        return $.evolve({ error: null }).run(
+          SignIn.make({ username, password }).pipe(
+            Command.match({
+              // The owner shows who signed in: nothing to tell the form.
+              onSuccess: () => Component.noop,
+              onFailure: ({ message }) => Message.FailedSignIn({ message }),
+            }),
+          ),
+        );
+      },
+      FailedSignIn: ($, { message }) => $.evolve({ error: message }),
+    },
+    view: (h, model) => {
+      const signingIn = h.isRunning(SignIn);
+      return h.form.on("submit", Message.Submitted()).children(
+        h.label(
+          "Username ",
+          h.input
+            .attrs({ autocomplete: "username" })
+            .value(model.username)
+            .on("input", ({ value }) => Message.ChangedUsername({ value })),
+        ),
+        h.label(
+          "Password ",
+          h.input
+            .attrs({ type: "password", autocomplete: "current-password" })
+            .value(Redacted.value(model.password))
+            .on("input", ({ value }) =>
+              Message.ChangedPassword({ value: Redacted.make(value) }),
+            ),
+        ),
+        model.error && h.p.attr("role", "alert").children(model.error),
+        h.button.attr("type", "submit").disabled(signingIn).children("Sign in"),
+      );
+    },
+  })
+  .pipe(Component.provide(SignIn.layer));
+```
+
+`Account` shows the form while signed out, and a button that signs out
+while signed in. While `initializing`, it shows neither:
+
+```ts title="src/ui/account.ts"
+import { Auth } from "@monarcode/session-kit/effect";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+
+import { AppAuth } from "../owner.js";
+import { SignInForm } from "./sign-in-form.js";
+
+/** Signs out. If it fails, the session stays, and so does the button. */
+class SignOut extends Command.Service<SignOut>()("app/SignOut", {}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const services = yield* Effect.context<Auth>();
+      return () =>
+        Auth.signOut.pipe(Effect.ignore, Effect.provideContext(services));
+    }),
+  );
+}
+
+const Message = UiSchema.TaggedEnum({ ClickedSignOut: {} });
+
+export const Account = Html.component({
+  name: "Account",
+  model: Schema.Null,
+  message: Message,
+  reads: { auth: AppAuth },
+})
+  .make({
+    init: () => null,
+    update: { ClickedSignOut: ($) => $.run(SignOut.make()) },
+    view: (h) => {
+      const { status, user } = h.reads.auth;
+      const signedOut =
+        status === "unauthenticated" || status === "unavailable";
+      return h.div(
+        signedOut && SignInForm(h, {}),
+        user !== null &&
+          h.button
+            .attr("type", "button")
+            .disabled(h.isRunning(SignOut))
+            .on("click", Message.ClickedSignOut())
+            .children("Sign out"),
+      );
+    },
+  })
+  .pipe(Component.provide(SignOut.layer));
+```
+
+Here's what to know about these parts:
+
+- **The password is `Redacted`** in the Command's args, the form's messages
+  and its Model. Effect UI then keeps it out of its message log, the
+  browser's history and a server-rendered page's state. Keep it in a small
+  component, such as this form: Effect UI applies that to the whole
+  component.
+- **Errors are Schemas.** `login`'s errors and `AuthFailure` aren't, so
+  `SignIn` maps them to `SignInFailed`, and the form turns that into a
+  message.
+- **Signing out** works the same way: `Auth.signOut` in a Command. A client
+  signed out in another tab, or by an expired session, updates `Account`
+  too.
+
+## 5. Keep one account's data from the next
+
+Effect UI's queries cache their results by their arguments. Put the user in
+those arguments, so each account gets its own entry. Disable the query while
+the access token can't be sent: signed out, or locked:
+
+```ts title="src/ui/todos.ts"
+import * as Effect from "effect/Effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Schema from "effect/Schema";
+import { Component, Query } from "effect/ui";
+import { Html } from "effect/ui/html";
+
+import { ApiClient } from "../api.js";
+import { AppAuth } from "../owner.js";
+
+const UserTodos = Schema.Struct({
+  todos: Schema.Array(
+    Schema.Struct({ id: Schema.Finite, todo: Schema.String }),
+  ),
+});
+
+/** A query's error is a Schema, so it can travel in the page. */
+class TodosUnavailable extends Schema.TaggedError<TodosUnavailable>()(
+  "TodosUnavailable",
+  {},
+) {}
+
+class TodosOf extends Query.Service<TodosOf>()("app/TodosOf", {
+  args: { userId: Schema.Finite },
+  success: UserTodos,
+  error: TodosUnavailable,
+  staleTime: "1 minute",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* ApiClient;
+      return ({ userId }) =>
+        client
+          .get(`/auth/todos/user/${userId}`, { output: UserTodos })
+          .pipe(Effect.mapError(() => new TodosUnavailable()));
+    }),
+  );
+}
+
+export const Todos = Html.component({
+  name: "Todos",
+  model: Schema.Null,
+  message: Schema.Never,
+  reads: { auth: AppAuth },
+  queries: {
+    todos: {
+      query: TodosOf,
+      // No args disable the query.
+      args: ({ reads }) =>
+        reads.auth.status === "authenticated" ||
+        reads.auth.status === "refreshing"
+          ? { userId: reads.auth.user.id }
+          : undefined,
+      dropPrevious: true,
+    },
+  },
+})
+  .make({
+    init: () => null,
+    update: ($) => $.model,
+    view: (h) => {
+      // A disabled query is `Initial` too, so check the auth state first.
+      const { status } = h.reads.auth;
+      if (status === "locked") return h.p("Unlock the app to see your todos.");
+      if (status === "unauthenticated" || status === "unavailable")
+        return h.p("Sign in to see your todos.");
+      return AsyncResult.match(h.queries.todos, {
+        onInitial: () => h.p("Loading your todos…"),
+        onFailure: () => h.p("Your todos aren't available."),
+        onSuccess: ({ value }) =>
+          h.ul(value.todos.map((t) => h.li.key(String(t.id)).children(t.todo))),
+      });
+    },
+  })
+  .pipe(Component.provide(TodosOf.layer));
+```
+
+Here's what each part prevents:
+
+- **The user in the arguments.** A query that read the user from
+  `Auth.session` instead would have one entry for every account, so the
+  next account to sign in would see the last one's todos.
+- **`dropPrevious: true`.** When the arguments change, a query keeps
+  showing its last result until the new one loads. When another tab signs
+  in to another account, that would show the last account's todos under the
+  new name. `dropPrevious` shows `Initial` instead.
+
+`AuthFailure` and effetch's errors aren't Schemas, so a query can't name
+them as its `error`. Map them to an error of your own, as `TodosOf` does.
+
+## 6. Optional: Render on the server
+
+With server-kept sessions, the server renders each page for the request's
+session, and the browser picks up from there. The tokens stay on the
+server, and the page carries only what the owner shares. The server reads
+the session from the cookie, and the browser's mirror client starts from
+the session the page was rendered with.
+
+### Start the owner from the request's session
+
+On the server, the root takes the request's session, or `null`, in place
+of a client's state:
+
+```ts title="src/ui/app.ts" app="server"
+import * as Schema from "effect/Schema";
+import { Html } from "effect/ui/html";
+
+import { AppAuth } from "../owner.js";
+import { Account } from "./account.js";
+import { Greeting } from "./greeting.js";
+import { Todos } from "./todos.js";
+
+export const App = Html.component({
+  name: "App",
+  props: Schema.Struct({ session: Schema.NullOr(AppAuth.Session) }),
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    AppAuth(h, {
+      props: { initial: h.props.session },
+      view: () => h.main(Greeting(h, {}), Account(h, {}), Todos(h, {})),
+    }),
+});
+```
+
+### Render the page
+
+The page handler refreshes the session while it can still set the cookie,
+then renders the app with the request's session. `requestJar` from
+`@monarcode/session-kit/server` reads the request's cookies, and adds the
+cookies the handler set to its response. `runRequest`, from
+[Use Effect on the server](/docs/effect/server#2-run-effects-per-request),
+provides that request's `Auth` and API client:
+
+```ts title="src/server/page.ts" app="server"
+import { requestJar, sessionHandler } from "@monarcode/session-kit/server";
+import { HtmlServer } from "effect/ui/html";
+
+import { App } from "../ui/app.js";
+import { serverAuth } from "./auth.js";
+import { runRequest } from "./run.js";
+import { answerSignIn } from "./sign-in-route.js";
+
+const handleSession = sessionHandler(serverAuth);
+
+export function handle(request: Request): Promise<Response> {
+  const { jar, respond } = requestJar(request);
+  return respond(async () => {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/api/session") return handleSession(request, jar);
+    if (pathname === "/api/sign-in") return answerSignIn(request, jar);
+    // A failure is ignored here: getSession rejects if the token expired.
+    await serverAuth.refreshIfDue(jar).catch(() => {});
+    const session = await serverAuth.getSession(jar);
+    const page = await runRequest(
+      serverAuth.forRequest(jar),
+      // `includeProps` puts the session in the page, for the browser.
+      HtmlServer.renderToHtml(App, { session }, { includeProps: true }),
+    ).catch(() => undefined);
+    // Answered here, not thrown, so `respond` still saves a refreshed cookie.
+    if (!page) return new Response("Something went wrong", { status: 500 });
+    const html = `<!doctype html>
+<html ${page.htmlAttributes}>
+  <head><meta charset="utf-8">${page.head}</head>
+  <body ${page.bodyAttributes}>
+    <div id="app">${page.html}</div>
+    <script type="application/json" id="state">${HtmlServer.serializeState(page.state)}</script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>`;
+    return new Response(html, {
+      // The page differs per user, so no shared cache may keep it.
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Content-Type": "text/html; charset=utf-8",
+      },
+    });
+  });
+}
+```
+
+The query in `Todos` runs on the server too, with the request's access
+token. When it settles within the render's `budget`, its result ships in
+the page, and the browser doesn't fetch it again. [Servers without an adapter](/docs/server-rendering/server-sessions#servers-without-an-adapter)
+explains the session route, and [Sign in through the server](#sign-in-through-the-server)
+the sign-in route.
+
+### Hydrate in the browser
+
+In the browser, register a mirror client, created from the session in the
+page. Its `signIn` sends the form's username and password to your server's
+sign-in route:
+
+```ts title="src/auth.ts" app="server"
+import { createMirrorAuth, type Session } from "@monarcode/session-kit";
+
+import type { SessionUser } from "./backend.js";
+
+type AppSession = Session<typeof SessionUser.Type>;
+
+export function createAppAuth(session: AppSession | null) {
+  return createMirrorAuth({
+    name: "app",
+    session,
+    endpoint: "/api/session",
+    signIn: async (input: { username: string; password: string }) => {
+      const response = await fetch("/api/sign-in", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      // The new session, or why the server refused.
+      const answer = await response.json();
+      if (!response.ok) throw new Error(answer.message);
+      return answer as AppSession;
+    },
+  });
+}
+
+declare module "@monarcode/session-kit" {
+  interface Register {
+    auth: ReturnType<typeof createAppAuth>;
+  }
+}
+```
+
+Then hydrate with the props the page was rendered with:
+
+```ts title="src/main.ts" app="server"
+import { Auth } from "@monarcode/session-kit/effect";
+import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Layer from "effect/Layer";
+import { HtmlHydrate } from "effect/ui/html";
+
+import { ApiClientLive } from "./api.js";
+import { createAppAuth } from "./auth.js";
+import { App } from "./ui/app.js";
+
+const container = document.getElementById("app")!;
+const state = JSON.parse(document.getElementById("state")!.textContent!);
+
+const Main = Layer.unwrap(
+  Effect.map(HtmlHydrate.decodeProps(App, state), (props) =>
+    HtmlHydrate.hydrate(App, props, container, state).pipe(
+      Layer.provide(ApiClientLive),
+      // The session the page was rendered with, so nothing changes.
+      Layer.provide(Auth.layer(createAppAuth(props.session))),
+      Layer.provide(FetchHttpClient.layer),
+    ),
+  ),
+);
+
+Layer.launch(Main).pipe(Effect.runFork);
+```
+
+Queries that run in the browser, such as the todos of an account that
+signed in from another tab, call your API from there. So pass
+`clientCredentials: true` to `createServerAuth`
+([The access token in the browser](/docs/server-rendering/server-sessions#the-access-token-in-the-browser)).
+To keep the token on the server, call your API from server functions
+instead.
+
+### Sign in through the server
+
+The server signs in, so the tokens never reach the browser. Its route asks
+your backend with `signIn` from
+[Use Effect on the server](/docs/effect/server#4-sign-in-on-the-server),
+which sets the session cookie, and answers with the new session:
+
+```ts title="src/server/sign-in-route.ts" app="server"
+import type { CookieJar } from "@monarcode/session-kit/server";
+import * as Schema from "effect/Schema";
+
+import { serverAuth } from "./auth.js";
+import { signIn } from "./sign-in.js";
+
+const SignInInput = Schema.Struct({
+  username: Schema.String,
+  password: Schema.String,
+});
+
+export async function answerSignIn(request: Request, jar: CookieJar) {
+  // Another site's form can't send JSON, so only your pages sign in here.
+  if (!request.headers.get("Content-Type")?.startsWith("application/json"))
+    return new Response(null, { status: 415 });
+  try {
+    const input = Schema.decodeUnknownSync(SignInInput)(await request.json());
+    const session = serverAuth.forRequest(jar);
+    return Response.json(await signIn(session, input.username, input.password));
+  } catch {
+    // Such as a wrong password, which your backend refused.
+    return Response.json({ message: "Couldn't sign in" }, { status: 400 });
+  }
+}
+```
+
+In the browser, `SignIn` calls `Auth.signIn` with the username and
+password, and the mirror's `signIn` sends them. This `src/sign-in.ts`
+replaces step 4's, and the form and `Account` stay as they are:
+
+```ts title="src/sign-in.ts" app="server"
+import { Auth } from "@monarcode/session-kit/effect";
+import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
+import { Command } from "effect/ui";
+
+export class SignInFailed extends Schema.TaggedError<SignInFailed>()(
+  "SignInFailed",
+  { message: Schema.String },
+) {}
+
+export class SignIn extends Command.Service<SignIn>()("app/SignIn", {
+  args: { username: Schema.String, password: Schema.Redacted(Schema.String) },
+  success: Schema.Void,
+  error: SignInFailed,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const services = yield* Effect.context<Auth>();
+      return ({ username, password }) =>
+        Auth.signIn({ username, password: Redacted.value(password) }).pipe(
+          Effect.mapError((failure) => {
+            // What the mirror's `signIn` threw, such as the server's message.
+            const thrown = failure.cause.cause;
+            return new SignInFailed({
+              message:
+                thrown instanceof Error ? thrown.message : failure.message,
+            });
+          }),
+          Effect.provideContext(services),
+        );
+    }),
+  );
+}
+```
+
+`Auth.signIn` fails with `USER_VALIDATION_FAILED` whatever the mirror's
+`signIn` throws, and keeps the thrown error as its `AuthError`'s `cause`.
+That's where the server's message is.
+
+### With the tokens in the browser
+
+When the browser keeps the tokens, such as in a page rendered ahead of
+time, the server can't know who is signed in. Render the owner with no
+`initial`, and provide the same `Auth.layer(auth)`: the owner renders
+`initializing`, and reads the client only in the browser. The client takes
+over as the page hydrates, so show a placeholder while `status` is
+`initializing`, not the sign-in form, as `Account` does.
+
+## Things to know
+
+- **The browser starts where the server left off.** If the client's first
+  state differs from the server's, such as with tokens in the browser, the
+  owner switches to it as the page hydrates. A component that waits for a
+  Layer to build in the browser is then rendered again rather than adopted,
+  where its markup changed. The page ends up the same, but the component
+  loses what the user typed into it first. Starting the mirror from the
+  page's session avoids it.
+- **Tests with Effect UI's `ssr`.** `ssr` builds every Layer late, so a test
+  whose client starts in another state than the server's render fails with
+  `SsrError`. Give the test's client the session the server rendered with.
+- **The page shows the user.** The owner's state, user included, is in the
+  page's HTML. Keep secrets out of the user, as with any server-rendered
+  session.
+- **Back and forward** never bring back an old auth state: the owner always
+  shows the client's current one.
+
+## Next steps
+
+- [Use Effect in the browser](/docs/effect/browser): the `Auth` service,
+  effetch and the runtime this guide builds on.
+- [Server sessions](/docs/server-rendering/server-sessions): how the server
+  keeps the session in a cookie, and refreshes it.
+- [`./effect-ui` reference](/docs/reference/effect-ui): `createAuthOwner`
+  and its types.
