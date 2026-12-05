@@ -8,8 +8,8 @@ them and where they're sent. Session kit saves the tokens your backend issues
 and manages the session around them. It doesn't decide what a user may do.
 
 This page shows what stays your backend's job, where the tokens live in each
-setup, how the session route refuses other sites, and where the access token
-goes.
+setup, how the session route refuses other sites, where the access token
+goes, and where post-quantum cryptography matters.
 
 ## Your backend decides what's allowed
 
@@ -124,6 +124,50 @@ turn on `sensitive`.
 Sessions, the auth state, route context and the loader results Session kit
 makes hold no tokens: a `Session` has the user and its `sessionId` only.
 Don't put tokens in loader results or hydrated page data yourself.
+
+## Post-quantum cryptography
+
+Session kit encrypts in one place: the session cookie, with server
+rendering. It seals the cookie with AES-256-GCM, under a key derived from
+your secret by HKDF-SHA-256. A quantum computer that could break RSA and
+elliptic curves wouldn't break these symmetric algorithms, and
+[NIST's transition plan](https://csrc.nist.gov/pubs/ir/8547/final) keeps
+them. So the cookie needs no change.
+
+That holds for a random secret. Make yours with `openssl rand -base64 32`, as
+[The secret](/docs/server-rendering/server-sessions#the-secret) shows.
+The example in [Unlock with biometrics](/docs/setups/expo-locking) seals the
+session with AES-256-GCM too, under a random 32-byte key.
+
+Session kit doesn't sign tokens or check their signatures. Your backend or
+identity provider signs them, and `fromAccessToken` and `fromIdToken` read
+their claims without verifying. A `decode` that verifies them needs a JWT
+library that supports your provider's algorithm, such as ML-DSA, the
+post-quantum signature standard. See
+[Verify the token on a server](/docs/client/users-from-tokens#verify-the-token-on-a-server).
+
+Traffic recorded today could be decrypted later, once a quantum computer
+can break the key exchange that protected it. Between the browser and your
+server, that's TLS, which your host and the browser set up, not Session kit.
+Choose a host that offers post-quantum key exchange.
+
+### Larger tokens
+
+Post-quantum signatures are larger. An ML-DSA signature adds about 3.2 to
+6.2 KB to a token, where RS256 adds about 0.3 KB and ES256 0.1 KB. Session
+kit's browser and Expo storage have room for them.
+
+With server rendering, the cookie holds an access token signed with
+ML-DSA-44 or ML-DSA-65, along with an opaque refresh token and a small user.
+A second such token, such as an ID token or a refresh token that's a JWT,
+doesn't fit, and neither does a token signed with ML-DSA-87. A session that
+doesn't fit rejects at sign-in with `PERSISTENCE_FAILED`, as
+[Limits](/docs/server-rendering/server-sessions#limits) explains.
+
+If yours doesn't fit, give `signIn` only the tokens your server uses. The ID
+token is optional: leave it out unless you read the user from it or
+[sign out at the provider](/docs/client/users-from-tokens#sign-out-at-the-provider)
+with it.
 
 ## Next steps
 
