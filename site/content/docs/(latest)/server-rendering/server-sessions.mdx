@@ -237,89 +237,41 @@ On a server with no adapter, such as a plain `fetch` handler that takes a
 `serverAuth.getSession(jar)` does what a request's `getSession()` does, and
 `serverAuth.forRequest(jar)` gives that request's session.
 
-### 1. Build a cookie jar for each request
+### 1. Answer the session route, then render
 
-The jar reads the request's `Cookie` header and collects the `Set-Cookie`
-lines for the response:
-
-```ts title="src/server/cookie-jar.ts"
-import type { CookieJar, CookieOptions } from "@monarcode/session-kit/server";
-
-function setCookie(name: string, value: string, options: CookieOptions) {
-  return [
-    `${name}=${value}`,
-    `Path=${options.path}`,
-    `Max-Age=${options.maxAge ?? 0}`,
-    `SameSite=${options.sameSite}`,
-    ...(options.domain ? [`Domain=${options.domain}`] : []),
-    ...(options.secure ? ["Secure"] : []),
-    "HttpOnly",
-  ].join("; ");
-}
-
-/** One request's cookie jar, and a function that answers with its cookies. */
-export function cookieJar(request: Request) {
-  const cookies = new Map<string, string>();
-  for (const pair of request.headers.get("Cookie")?.split(";") ?? []) {
-    const equals = pair.indexOf("=");
-    const name = pair.slice(0, equals).trim();
-    if (equals > 0 && !cookies.has(name))
-      cookies.set(name, pair.slice(equals + 1).trim());
-  }
-  const written = new Map<string, string>();
-  let answered = false;
-  const jar: CookieJar = {
-    get writable() {
-      return !answered;
-    },
-    get: (name) => cookies.get(name),
-    set: (name, value, options) =>
-      written.set(name, setCookie(name, value, options)),
-    delete: (name, options) =>
-      written.set(name, setCookie(name, "", { ...options, maxAge: 0 })),
-  };
-  function respond(response: Response) {
-    answered = true;
-    for (const line of written.values())
-      response.headers.append("Set-Cookie", line);
-    return response;
-  }
-  return { jar, respond };
-}
-```
-
-Make a new jar for each request. Calls with the same jar share what it read
-and wrote, and one refresh, so a jar kept at module level would show one
-request's session to the next. After `respond`, the jar's `writable` is
-`false`, which tells Session kit that the request can't set cookies any more.
-
-### 2. Answer the session route, then render
-
+`requestJar(request)` reads the request's cookies, and gives `respond`,
+which builds the response and adds the cookies set on the jar. Call it once
+per request: [`requestJar`](/docs/reference/server#requestjar) says why.
 `sessionHandler(serverAuth)` answers the session route. For a page, refresh
 first, then read the session and render with it:
 
 ```ts title="src/server/handle.ts"
-import { sessionHandler } from "@monarcode/session-kit/server";
+import { requestJar, sessionHandler } from "@monarcode/session-kit/server";
 
 import { serverAuth } from "../auth/server.js";
-import { cookieJar } from "./cookie-jar.js";
 import { renderPage } from "./render.js";
 
 const handleSession = sessionHandler(serverAuth);
 
-export async function handle(request: Request): Promise<Response> {
-  const { jar, respond } = cookieJar(request);
-  if (new URL(request.url).pathname === "/api/session")
-    return respond(await handleSession(request, jar));
-  // While the response can still set the cookie. A failure is ignored
-  // here: getSession rejects if the access token has expired.
-  await serverAuth.refreshIfDue(jar).catch(() => {});
-  const session = await serverAuth.getSession(jar);
-  const page = await renderPage(session);
-  // The page differs per user, so no shared cache may keep it.
-  if (!page.headers.has("Cache-Control"))
-    page.headers.set("Cache-Control", "private, no-store");
-  return respond(page);
+export function handle(request: Request): Promise<Response> {
+  const { jar, respond } = requestJar(request);
+  return respond(async () => {
+    if (new URL(request.url).pathname === "/api/session")
+      return handleSession(request, jar);
+    // While the response can still set the cookie. A failure is ignored
+    // here: getSession rejects if the access token has expired.
+    await serverAuth.refreshIfDue(jar).catch(() => {});
+    const session = await serverAuth.getSession(jar);
+    // Caught inside `respond`, so an error page still saves a refreshed
+    // session's cookie.
+    const page = await renderPage(session).catch(
+      () => new Response("Something went wrong", { status: 500 }),
+    );
+    // The page differs per user, so no shared cache may keep it.
+    if (!page.headers.has("Cache-Control"))
+      page.headers.set("Cache-Control", "private, no-store");
+    return page;
+  });
 }
 ```
 
@@ -331,7 +283,7 @@ Without an adapter, nothing marks the response as private, so set
 page, as frameworks do with a loader's data, so the browser's client can
 start from it.
 
-### 3. Create the browser's client
+### 2. Create the browser's client
 
 In the browser, create the client from the session the page was rendered
 with, once per page load:
@@ -352,7 +304,9 @@ export function createAppAuth(session: AppSession | null) {
 With React, create it with `useMirrorAuth` from
 `@monarcode/session-kit/react`, and render `AuthProvider` with it. Its
 `onChange` runs when the session changes in the browser, so you can render
-the page on the server again.
+the page on the server again. With Effect UI,
+[Use Effect UI](/docs/effect/ui#5-optional-render-on-the-server) renders
+and hydrates such a page.
 
 ## Limits
 

@@ -318,7 +318,8 @@ const clientPage = (slug) => ({
  * marked by the fence's `title="path"`. They can import each other, with
  * `fixtures` standing in for generated files and the app's other
  * dependencies. A page that builds on another page's app names the files it
- * uses as `shared`; its own file replaces a shared one of the same path.
+ * uses as `shared`, or a list of them for several pages; its own file
+ * replaces a shared one of the same path.
  * `requires` skips a page when an installed package is older than it needs,
  * and `appRequires` skips one of its named apps.
  */
@@ -503,6 +504,29 @@ export declare function renderPage(
 			],
 		},
 	},
+	{
+		path: page("effect/ui"),
+		resolutions: ["NodeNext", "Bundler"],
+		requires: { effect: "4.2" },
+		dom: true,
+		fixtures: {},
+		shared: [
+			{
+				from: page("effect/browser"),
+				files: [
+					"src/backend.ts",
+					"src/refresh.ts",
+					"src/auth.ts",
+					"src/api.ts",
+				],
+			},
+			{
+				from: page("effect/server"),
+				// The server's render runs with its request's session.
+				files: ["src/server/auth.ts", "src/server/run.ts"],
+			},
+		],
+	},
 	clientPage("client/state"),
 	clientPage("client/sessions"),
 	clientPage("client/signing-in-and-out"),
@@ -625,9 +649,9 @@ export function pageApp({ path, dom, fixtures, shared }, report) {
 			report(`${path}: two examples are named ${file.path}`);
 		names.add(key);
 	}
-	if (shared)
+	for (const source of [shared ?? []].flat())
 		files.push(
-			...sharedExamples(path, shared, dom, report)
+			...sharedExamples(path, source, dom, report)
 				.filter((file) => !names.has(`:${file.path}`))
 				.map((file) => ({ ...file, app: undefined })),
 		);

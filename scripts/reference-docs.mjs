@@ -99,6 +99,12 @@ const PAGES = {
 		"An effetch plugin that sends the access token.",
 		["Effect and effetch", "/docs/effect"],
 	],
+	"./effect-ui": [
+		"effect-ui",
+		"Effect UI",
+		"The auth state for Effect UI components.",
+		["Use Effect UI", "/docs/effect/ui"],
+	],
 };
 
 const GROUPS = ["Functions", "Components", "Classes", "Values", "Types"];
@@ -117,10 +123,12 @@ const BUILT_BY_APPS = new Set(["AuthStorage", "CookieJar", "Tokens"]);
 const CALLED_BY_APPS = new Set([
 	"AuthClient",
 	"AuthLocking",
+	"AuthOwner",
 	"Credentials",
 	"MirrorAuth",
 	"NextSession",
 	"RequestAuth",
+	"RequestJar",
 	"ServerAuth",
 	"Session",
 	"SessionGuard",
@@ -328,7 +336,9 @@ function membersOf(checker, declaration, names, prefix = "") {
 			if (alias && !alias.getSourceFile().isDeclarationFile) visit(alias);
 			return;
 		}
-		if (!ts.isTypeLiteralNode(node)) return;
+		// An interface's own members, not those it extends.
+		if (!ts.isTypeLiteralNode(node) && !ts.isInterfaceDeclaration(node))
+			return;
 		for (const member of node.members) {
 			if (!member.name || !ts.isIdentifier(member.name)) continue;
 			const name = `${prefix}${member.name.text}`;

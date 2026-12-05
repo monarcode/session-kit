@@ -183,10 +183,10 @@ const AuthService: Context.ServiceClass<
  * Each Effect fails with an {@link AuthFailure} whose `code` is the client's
  * `AuthErrorCode`. An Effect dies on misuse (`INVALID_OPTIONS`).
  *
- * The layer doesn't mount the client. `AuthProvider`, `SessionGate` or the
- * router adapters do, or call `auth.mount()` yourself. `lock()` and
- * `unlock()` stay on the client. Wrap their errors with
- * {@link Auth.fromAuthError}.
+ * The layer doesn't mount the client. `AuthProvider`, `SessionGate`, the
+ * router adapters or an Effect UI owner from `createAuthOwner` do, or call
+ * `auth.mount()` yourself. `lock()` and `unlock()` stay on the client. Wrap
+ * their errors with {@link Auth.fromAuthError}.
  *
  * @example
  * ```ts

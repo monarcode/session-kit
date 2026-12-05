@@ -17,6 +17,23 @@
   cookies keep their format: 0.1.0 reads them, without the ID token.
   [Users from tokens](https://session-kit.monarcode.dev/docs/client/users-from-tokens#read-the-user-from-the-id-token)
   shows the setup and the provider's sign-out.
+- **`@monarcode/session-kit/effect-ui`, for Effect UI apps.**
+  `createAuthOwner({ user })` makes a headless component that shares who is
+  signed in with the components below it, which read it through `reads`. It
+  follows your client in the browser, mounts it while it's on the page, and
+  renders a server's page from the request's session, never its tokens. It
+  needs `effect` 4.2 or newer. The other entry points still work with 4.1.
+  Effect marks Effect UI unstable, so `/effect-ui` joins the versioning
+  exception for Effect's unstable modules.
+  [Use Effect UI](https://session-kit.monarcode.dev/docs/effect/ui) sets up a
+  single-page app and a server-rendered one, and
+  `examples/effect-ui-spa` and `examples/effect-ui-ssr` run them.
+- **`requestJar`, from `@monarcode/session-kit/server`.** It gives a server
+  without an adapter the request's cookie jar, and a `respond` that sets the
+  session cookie on the response. It waits for refreshes still under way,
+  and copies a response whose headers can't change.
+  [Servers without an adapter](https://session-kit.monarcode.dev/docs/server-rendering/server-sessions#servers-without-an-adapter)
+  uses it in place of a hand-written jar.
 
 ### Docs
 

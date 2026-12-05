@@ -4,7 +4,21 @@ import {
 	type CookieOptions,
 } from "./cookies.js";
 
-/** A cookie jar over a `Request` and the `Response` that answers it. */
+/**
+ * A request's cookie jar, and the function that answers the request with
+ * the cookies set on it. {@link requestJar} gives you one.
+ *
+ * @example
+ * ```ts
+ * import type { RequestJar } from "@monarcode/session-kit/server";
+ *
+ * // Answers with a redirect, and whatever cookies the jar has collected.
+ * export const redirectHome = ({ respond }: RequestJar) =>
+ * 	respond(async () => Response.redirect("https://example.com/", 303));
+ * ```
+ *
+ * @since 0.1.1
+ */
 export type RequestJar = {
 	/**
 	 * Reads the request's `Cookie` header and records `Set-Cookie` lines, the
@@ -12,11 +26,16 @@ export type RequestJar = {
 	 */
 	readonly jar: CookieJar;
 	/**
-	 * Runs `respond`, waits for refreshes under way on the jar so their tokens
+	 * Runs `render`, waits for refreshes under way on the jar so their tokens
 	 * are saved, then makes the jar read-only and returns the response with
-	 * its cookies.
+	 * its cookies. A response whose headers can't change, such as
+	 * `Response.redirect()`'s, is copied.
+	 *
+	 * If `render` throws, `respond` rejects with its error, and the cookies
+	 * set so far are lost, a refreshed session's among them. Catch errors
+	 * inside `render`, and return your error page from it.
 	 */
-	respond: (respond: () => Promise<Response>) => Promise<Response>;
+	respond: (render: () => Promise<Response>) => Promise<Response>;
 };
 
 const SAME_SITE = { lax: "Lax", strict: "Strict", none: "None" } as const;
@@ -80,7 +99,40 @@ function withCookies(response: Response, lines: string[]): Response {
 }
 
 /**
- * The cookie jar of `request`, whose cookies `respond` sets on its response.
+ * Creates the cookie jar for a server without an adapter: one that takes a
+ * `Request` and returns a `Response`. Pass `jar` to your server auth's
+ * methods, and build the response inside `respond`, which sets the session
+ * cookie on it.
+ *
+ * Make a new jar for each request. Calls with one jar share what it read and
+ * wrote, so a jar kept between requests would show one user's session to the
+ * next.
+ *
+ * @example
+ * ```ts
+ * import {
+ * 	requestJar,
+ * 	type ServerAuth,
+ * } from "@monarcode/session-kit/server";
+ *
+ * declare const serverAuth: ServerAuth<{ id: number }, { id: number }>;
+ * declare function renderPage(user: { id: number } | null): Promise<Response>;
+ *
+ * export function handle(request: Request): Promise<Response> {
+ * 	const { jar, respond } = requestJar(request);
+ * 	return respond(async () => {
+ * 		// While the response can still set the cookie.
+ * 		await serverAuth.refreshIfDue(jar).catch(() => {});
+ * 		const session = await serverAuth.getSession(jar);
+ * 		// Caught here, so the error page still saves a refreshed session.
+ * 		return renderPage(session?.user ?? null).catch(
+ * 			() => new Response("Something went wrong", { status: 500 }),
+ * 		);
+ * 	});
+ * }
+ * ```
+ *
+ * @since 0.1.1
  */
 export function requestJar(request: Request): RequestJar {
 	let sent: Map<string, string> | undefined;
@@ -107,12 +159,12 @@ export function requestJar(request: Request): RequestJar {
 	};
 	return {
 		jar,
-		async respond(respond) {
+		async respond(render) {
 			let response: Response;
 			try {
-				response = await respond();
+				response = await render();
 			} finally {
-				// Even when `respond` throws: no response will carry later writes,
+				// Even when `render` throws: no response will carry later writes,
 				// so the jar turns read-only and calls that would write reject.
 				await refreshesSettled(jar);
 				committed = true;

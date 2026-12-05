@@ -90,6 +90,10 @@
 			"types": "./dist/effetch/index.d.ts",
 			"import": "./dist/effetch/index.js"
 		},
+		"./effect-ui": {
+			"types": "./dist/effect-ui/index.d.ts",
+			"import": "./dist/effect-ui/index.js"
+		},
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
@@ -111,7 +115,7 @@
 		"test": "pnpm run test:sync && pnpm run test:async",
 		"test:sync": "node --conditions=development --test tests/*.test.ts",
 		"test:async": "node --env-file=tests/async-storage.env --conditions=development --test tests/*.test.ts",
-		"test:types": "tsc -p tests/tsconfig.tests.json && tsc -p tests/tsconfig.json && tsc -p tests/tsconfig.bundler.json && tsc -p tests/tsconfig.json --exactOptionalPropertyTypes false && tsc -p tests/tsconfig.mirror.json && tsc -p tests/tsconfig.mirror.bundler.json && tsc -p tests/tsconfig.mirror.json --exactOptionalPropertyTypes false && tsc -p tests/tsconfig.unregistered.json && tsc -p tests/tsconfig.unregistered.bundler.json && tsc -p tests/tsconfig.unregistered.json --exactOptionalPropertyTypes false && node scripts/check-middleware-types.mjs && pnpm run test:docs",
+		"test:types": "tsc -p tests/tsconfig.tests.json && tsc -p tests/tsconfig.json && tsc -p tests/tsconfig.bundler.json && tsc -p tests/tsconfig.json --exactOptionalPropertyTypes false && tsc -p tests/tsconfig.mirror.json && tsc -p tests/tsconfig.mirror.bundler.json && tsc -p tests/tsconfig.mirror.json --exactOptionalPropertyTypes false && tsc -p tests/tsconfig.unregistered.json && tsc -p tests/tsconfig.unregistered.bundler.json && tsc -p tests/tsconfig.unregistered.json --exactOptionalPropertyTypes false && node scripts/check-middleware-types.mjs && node scripts/check-effect-ui-types.mjs && pnpm run test:docs",
 		"test:docs": "node scripts/check-docs.mjs",
 		"docs:reference": "node scripts/reference-docs.mjs && oxfmt --write \"site/content/docs/(latest)/reference\"",
 		"api:update": "pnpm run build && node scripts/api-snapshot.mjs",

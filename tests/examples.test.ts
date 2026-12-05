@@ -62,6 +62,41 @@ const copies = {
 		"tanstack-start-spa/src/auth.ts",
 		"react-router-data/src/auth.ts",
 	],
+	"the Effect apps' DummyJSON schemas": [
+		"tanstack-start-spa-effetch/src/backend.ts",
+		"effect-ui-spa/src/backend.ts",
+		"effect-ui-ssr/src/backend.ts",
+	],
+	"the Effect apps' refresh": [
+		"tanstack-start-spa-effetch/src/refresh.ts",
+		"effect-ui-spa/src/refresh.ts",
+		"effect-ui-ssr/src/refresh.ts",
+	],
+	"the Effect apps' API client": [
+		"tanstack-start-spa-effetch/src/api.ts",
+		"effect-ui-spa/src/api.ts",
+		"effect-ui-ssr/src/api.ts",
+	],
+	"the Effect apps' browser client": [
+		"tanstack-start-spa-effetch/src/auth.ts",
+		"effect-ui-spa/src/auth.ts",
+	],
+	"the Effect UI apps' error messages": [
+		"effect-ui-spa/src/errors.ts",
+		"effect-ui-ssr/src/errors.ts",
+	],
+	"the Effect UI apps' DummyJSON sign-in": [
+		"effect-ui-spa/src/login.ts",
+		"effect-ui-ssr/src/login.ts",
+	],
+	"the Effect UI apps' auth owner": [
+		"effect-ui-spa/src/owner.ts",
+		"effect-ui-ssr/src/owner.ts",
+	],
+	"the Effect UI apps' components": [
+		"effect-ui-spa/src/ui.ts",
+		"effect-ui-ssr/src/ui.ts",
+	],
 };
 
 for (const [name, files] of Object.entries(copies)) {

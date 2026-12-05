@@ -12,15 +12,20 @@ export interface PageFile {
 	fixture?: boolean | undefined;
 }
 
+/** Files a page takes from another page's app. */
+export interface SharedFiles {
+	from: string;
+	files: string[];
+	directories?: string[] | undefined;
+}
+
 /** A site page whose titled examples compile as one app. */
 export interface PageDocument {
 	path: string;
 	resolutions: ("NodeNext" | "Bundler")[];
 	dom: boolean;
 	fixtures: Record<string, string>;
-	shared?:
-		| { from: string; files: string[]; directories?: string[] | undefined }
-		| undefined;
+	shared?: SharedFiles | SharedFiles[] | undefined;
 	requires?: Record<string, string> | undefined;
 	appRequires?: Record<string, Record<string, string>> | undefined;
 }

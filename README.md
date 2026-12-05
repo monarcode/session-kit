@@ -25,8 +25,9 @@ Session kit takes over from its response.
 
 It works with TanStack Router, React Router, and Expo Router, renders on the
 server with TanStack Start, Next.js, and React Router, and comes with an
-[Effect](https://effect.website) service and an
-[effetch](https://github.com/monarcode/effetch) plugin.
+[Effect](https://effect.website) service, an
+[effetch](https://github.com/monarcode/effetch) plugin, and the auth state
+for Effect UI components.
 
 > **Versioning.** An update within 0.1.x doesn't break code written for
 > 0.1.0, and keeps restoring the sessions your users saved. Breaking changes

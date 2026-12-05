@@ -16,6 +16,12 @@ Create one per app, at module level, and give it to your framework's adapter for
 
 See [`ServerAuthOptions`](#serverauthoptions) for every option.
 
+### requestJar
+
+Creates the cookie jar for a server without an adapter: one that takes a `Request` and returns a `Response`. Pass `jar` to your server auth's methods, and build the response inside `respond`, which sets the session cookie on it.
+
+Make a new jar for each request. Calls with one jar share what it read and wrote, so a jar kept between requests would show one user's session to the next.
+
 ### sessionHandler
 
 Makes the handler for your session route ([`SessionHandler`](#sessionhandler)), which answers `createMirrorAuth`'s `endpoint`. A `GET` reads the session. A `POST` signs out, or gets or renews the access token for page scripts.
@@ -85,6 +91,15 @@ Members:
 - `isCurrent`: Whether `session` is the one this request has read.
 - `state`: The state of this request's session, an `AuthState`. It's `initializing` until a call reads the cookie. Where the request can set cookies and the access token has expired, it stays so until a call refreshes it. It's `unavailable` when the request can't set cookies and the access token has expired, or the secret is missing. A Next.js page, which can't set cookies, follows the session that the same request's Server Function signed in or refreshed. Listeners must not throw. Their errors are rethrown asynchronously, which is an uncaught exception on a server.
 - `updateUser`: Replaces the signed-in user in the cookie, such as after a profile edit, and resolves the session. Pass the user, or an async function that fetches it. The session ID stays. Rejects with `UNAUTHENTICATED` when signed out, and with `USER_VALIDATION_FAILED` for a user your schema rejects, or when the function rejects or times out. Rejects with `INVALID_OPTIONS` where the request can't set cookies.
+
+### RequestJar
+
+A request's cookie jar, and the function that answers the request with the cookies set on it. [`requestJar`](#requestjar) gives you one.
+
+Members:
+
+- `jar`: Reads the request's `Cookie` header and records `Set-Cookie` lines, the last write to each name winning. Read-only once the response is out.
+- `respond`: Runs `render`, waits for refreshes under way on the jar so their tokens are saved, then makes the jar read-only and returns the response with its cookies. A response whose headers can't change, such as `Response.redirect()`'s, is copied. If `render` throws, `respond` rejects with its error, and the cookies set so far are lost, a refreshed session's among them. Catch errors inside `render`, and return your error page from it.
 
 ### ServerAuth
 

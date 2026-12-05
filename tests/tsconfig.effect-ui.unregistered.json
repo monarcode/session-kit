@@ -1,0 +1,4 @@
+{
+	"extends": "./tsconfig.json",
+	"include": ["effect-ui-consumer-unregistered.ts"]
+}

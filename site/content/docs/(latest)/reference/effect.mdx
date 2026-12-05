@@ -16,7 +16,7 @@ Provide it with `Auth.layer`. Register your client's type in the main entry poin
 
 Each Effect fails with an [`AuthFailure`](#authfailure) whose `code` is the client's `AuthErrorCode`. An Effect dies on misuse (`INVALID_OPTIONS`).
 
-The layer doesn't mount the client. `AuthProvider`, `SessionGate` or the router adapters do, or call `auth.mount()` yourself. `lock()` and `unlock()` stay on the client. Wrap their errors with `Auth.fromAuthError`.
+The layer doesn't mount the client. `AuthProvider`, `SessionGate`, the router adapters or an Effect UI owner from `createAuthOwner` do, or call `auth.mount()` yourself. `lock()` and `unlock()` stay on the client. Wrap their errors with `Auth.fromAuthError`.
 
 ### AuthFailure
 

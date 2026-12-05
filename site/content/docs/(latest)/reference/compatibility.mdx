@@ -42,11 +42,19 @@ Some things aren't part of the API, so any update can change them: the
 wording of error messages, the `message` and `data` of `debug` events, and
 how a type displays in your editor.
 
-One exception comes from Effect, which marks its HTTP modules unstable.
-`sessionBearer`, from `/effetch`, is an effetch plugin built on them. When an
-Effect 4.x release changes them, effetch follows in a 0.1.x update, and so
-does Session kit. That can change the types that come from those modules, or
-raise the oldest `effect` that `/effetch` supports. The changelog says when.
+One exception comes from Effect, which marks its HTTP modules and Effect UI
+unstable:
+
+- `sessionBearer`, from `/effetch`, is an effetch plugin built on the HTTP
+  modules. When an Effect 4.x release changes them, effetch follows in a
+  0.1.x update, and so does Session kit.
+- `createAuthOwner`, from `/effect-ui`, makes an Effect UI component. When
+  an Effect 4.x release changes `effect/ui`, `/effect-ui` follows in a 0.1.x
+  update.
+
+Such an update can change the types that come from those modules, or raise
+the oldest `effect` that `/effetch` or `/effect-ui` supports. The changelog
+says when.
 
 ## Peer dependencies
 
@@ -60,7 +68,7 @@ points you import:
 | `@tanstack/react-start`  | `^1.169.0`              | `/tanstack-start/server`                                                  |
 | `react-router`           | `^7.0.0 \|\| ^8.0.0`    | `/react-router`, `/react-router/server`                                   |
 | `next`                   | `^16.0.0`               | `/next`                                                                   |
-| `effect`                 | `^4.1.0`                | `/effect`, `/effetch`                                                     |
+| `effect`                 | `^4.1.0`                | `/effect`, `/effetch`, `/effect-ui`                                       |
 | `@monarcode/effetch`     | `^0.1.0`                | `/effetch`                                                                |
 | `expo-router`            | `^5.0.2` through `^58`  | `/expo`                                                                   |
 | `expo-secure-store`      | `^14.2.0` through `^58` | `/expo`                                                                   |
@@ -78,6 +86,8 @@ Things to know about these peers:
 - **React Router with server rendering.** `/react-router/server` needs React
   Router's middleware: React Router 8, or 7.9 and later with
   `future.v8_middleware`.
+- **Effect UI.** `/effect-ui` needs `effect` 4.2 or newer, where Effect UI
+  first shipped. The other Effect entry points work with 4.1.
 - **effetch-query**, for caching Effect queries, needs React 19.
 - **React DOM.** No entry point imports React DOM.
 
@@ -121,7 +131,8 @@ CI runs every test on Node.js 24, twice:
 - with the oldest version in each peer range, such as React 18.0 and React
   Router 7.0, and Expo SDK 53's packages. `expo-file-system` stays at the
   lockfile's version, because 18.1 publishes no `exports` map, so its types
-  don't resolve under NodeNext.
+  don't resolve under NodeNext. `/effect-ui`'s tests skip there, since
+  `effect` 4.1 has no Effect UI.
 
 CI also installs the packed package in an app of its own, with no peers,
 and on Node.js 20 and 22 signs in and out, sends a token with `authFetch`
@@ -131,8 +142,9 @@ built for, but not tested in CI.
 
 ## TypeScript
 
-Session kit's types need TypeScript 5.4 or newer. `/effect` and `/effetch`
-also load Effect's types, and Effect asks for TypeScript 5.9 or newer.
+Session kit's types need TypeScript 5.4 or newer. `/effect`, `/effetch` and
+`/effect-ui` also load Effect's types, and Effect asks for TypeScript 5.9 or
+newer.
 
 The package is ESM-only. CI checks its types with TypeScript 6.0.3 under
 NodeNext and Bundler resolution, with `exactOptionalPropertyTypes` both on

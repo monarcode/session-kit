@@ -137,6 +137,15 @@ functions, actions and route handlers too. There, `sessionBearer` sends the
 cookie's token, and saves a renewed one after a 401.
 [Use Effect on the server](/docs/effect/server) sets it up, step by step.
 
+## In Effect UI components
+
+With [Effect UI](https://effect.website), your components show who is
+signed in too. `createAuthOwner`, from `@monarcode/session-kit/effect-ui`,
+makes a headless component that shares the auth state with the components
+below it, and follows your client. It needs `effect` 4.2 or newer.
+[Use Effect UI](/docs/effect/ui) sets it up, with or without server
+rendering.
+
 ## Cache with effetch-query
 
 effetch-query caches what your endpoints return, with a client per account,

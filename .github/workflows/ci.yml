@@ -65,6 +65,12 @@ jobs:
          - name: Install dependencies
            run: pnpm install --frozen-lockfile
 
+         # Built with the lockfile's peers, as the package is published. With
+         # effect 4.1, `src/effect-ui` wouldn't build: `effect/ui` is new in 4.2.
+         # The tests and checks below skip `./effect-ui` before 4.2.
+         - name: Build
+           run: pnpm run build
+
          # Keep these at the lower bounds of peerDependencies in package.json.
          # Type packages are not peers: these are the first releases whose
          # react/jsx-runtime and react-dom/client types resolve under NodeNext.
@@ -83,12 +89,18 @@ jobs:
                 expo-secure-store@14.2.0 react-native@0.79.0 effect@4.1.0 \
                 @monarcode/effetch@0.1.0
 
+         # The build above used the lockfile's peers, so this checks that the
+         # source still compiles with the oldest. Without `src/effect-ui`,
+         # which needs effect 4.2.
+         - name: Type-check the source
+           run: pnpm exec tsc -p tests/tsconfig.src.json
+
          # The API snapshot holds for the lockfile's peers, whose types some
          # declarations are inferred from.
-         - name: Build and test
+         - name: Test
            env:
               SESSION_KIT_API_SNAPSHOT: "off"
-           run: pnpm run build && pnpm test && pnpm run test:types
+           run: pnpm test && pnpm run test:types
 
    examples:
       name: build example apps
