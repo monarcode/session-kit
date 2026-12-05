@@ -45,6 +45,11 @@ without an adapter.
   user is signed out when the token expires, instead of refreshed. Its docs
   and [Users from tokens](https://session-kit.monarcode.dev/docs/client/users-from-tokens#verify-the-token-on-a-server)
   now say so.
+- [Security](https://session-kit.monarcode.dev/docs/security#post-quantum-cryptography)
+  says where post-quantum cryptography matters. The session cookie's
+  AES-256-GCM needs no change. Tokens signed with ML-DSA are larger, and
+  with server rendering, an access token and an ID token signed that way
+  don't fit in the cookie together.
 
 ## 0.1.0
 
