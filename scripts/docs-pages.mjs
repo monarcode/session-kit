@@ -518,12 +518,18 @@ export declare function renderPage(
 					"src/refresh.ts",
 					"src/auth.ts",
 					"src/api.ts",
+					"src/user.ts",
 				],
 			},
 			{
 				from: page("effect/server"),
-				// The server's render runs with its request's session.
-				files: ["src/server/auth.ts", "src/server/run.ts"],
+				// The server's render runs with its request's session, and its
+				// sign-in route signs in as that guide does.
+				files: [
+					"src/server/auth.ts",
+					"src/server/run.ts",
+					"src/server/sign-in.ts",
+				],
 			},
 		],
 	},
