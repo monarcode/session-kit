@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
+
+ID tokens, a subpath for Effect UI apps, and `requestJar` for servers
+without an adapter.
 
 ### Added
 
