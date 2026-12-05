@@ -150,6 +150,6 @@ jobs:
            run: |
               if ! gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/site" \
                 -f sha="$RELEASE_COMMIT" -F force=true; then
-                echo "::error::The package is published, but the docs site wasn't moved. Move it with: git push --force origin $RELEASE_COMMIT:refs/heads/site. A release that changes workflow files always fails here. Otherwise, rerunning this job can work, but not after a newer release."
+                echo "::error::The package is published, but the docs site wasn't moved. Move it with: git push --force origin $RELEASE_COMMIT:refs/heads/site. Rerunning this job can work, but not after a newer release."
                 exit 1
               fi
